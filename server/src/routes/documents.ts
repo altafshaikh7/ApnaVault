@@ -1,4 +1,7 @@
 import { Router, type NextFunction, type Request, type Response } from 'express';
+import { endpoint } from '../controllers/endpoint.js';
+import { duplicateGroups, findMatch } from '../services/duplicates.js';
+import { fingerprint } from '../services/fingerprint.js';
 import multer from 'multer';
 import { DocumentController } from '../controllers/documentController.js';
 import { requireAuth } from '../middleware/authMiddleware.js';
@@ -9,7 +12,7 @@ export const documentsRouter = Router();
 
 const upload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: MAX_FILE_SIZE, files: 1, fields: 10, fieldSize: 16 * 1024 },
+  limits: { fileSize: MAX_FILE_SIZE, files: 1, fields: 12, fieldSize: 16 * 1024 },
 });
 
 export function receiveDocument(req: Request, res: Response, next: NextFunction): void {
@@ -37,6 +40,24 @@ documentsRouter.use(requireAuth);
 documentsRouter.post('/', receiveDocument, DocumentController.upload);
 documentsRouter.get('/', DocumentController.list);
 documentsRouter.get('/stats', DocumentController.stats);
+
+documentsRouter.get(
+  '/duplicates',
+  endpoint((user, req) => duplicateGroups(user, req.query)),
+);
+documentsRouter.post(
+  '/check',
+  receiveDocument,
+  endpoint(async (user, req) => {
+    const signature = await fingerprint(req.file!.buffer, req.file!.mimetype);
+    return (
+      (await findMatch(user, signature)) ?? {
+        kind: 'Unique document',
+        visual: !!signature.visual.length,
+      }
+    );
+  }),
+);
 
 // Single document routes
 documentsRouter.get('/:id/download', DocumentController.download);
