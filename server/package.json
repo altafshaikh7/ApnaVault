@@ -10,6 +10,7 @@
     "type-check": "tsc --noEmit",
     "test": "vitest run src/tests",
     "jobs": "node dist/scripts/runJobs.js",
+    "fingerprints": "tsx src/scripts/backfill.ts",
     "migrate": "tsx src/scripts/migrateVault.ts",
     "verify:services": "tsx src/scripts/verifyServices.ts",
     "test:watch": "vitest src/tests",
@@ -27,6 +28,7 @@
     "mongoose": "^8.10.1",
     "multer": "^2.5.0",
     "resend": "^6.34.1",
+    "sharp": "^0.35.6",
     "zod": "^4.6.7"
   },
   "devDependencies": {
