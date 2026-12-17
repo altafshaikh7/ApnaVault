@@ -1,14 +1,4 @@
 import { vi } from 'vitest';
-
-const { mockGetSupabaseClient } = vi.hoisted(() => ({
-  mockGetSupabaseClient: vi.fn(),
-}));
-
-vi.mock('../config/supabase.js', () => ({
-  getSupabaseClient: mockGetSupabaseClient,
-  SUPABASE_BUCKET: 'test-private-documents',
-}));
-
 import request from 'supertest';
 import mongoose, { Types } from 'mongoose';
 import { MongoMemoryReplSet } from 'mongodb-memory-server';
@@ -26,6 +16,23 @@ import { DocumentService } from '../services/documentService.js';
 import { StorageServiceError, SIGNED_URL_EXPIRY_SECONDS } from '../services/storageService.js';
 import { describeSmokeFailure } from '../scripts/supabaseSmokeDiagnostics.js';
 import { getSupabaseServerKeyType } from '../config/supabaseKey.js';
+import { Reminder } from '../models/Reminder.js';
+import { Notification } from '../models/Notification.js';
+import { ReminderService, deliveryTime } from '../services/reminderService.js';
+import { EmailService } from '../services/emailService.js';
+import { status } from '../services/checklist.js';
+import { WorkspaceMember } from '../models/WorkspaceMember.js';
+import { Folder } from '../models/Folder.js';
+import { migrate } from '../services/migration.js';
+
+const { mockGetSupabaseClient } = vi.hoisted(() => ({
+  mockGetSupabaseClient: vi.fn(),
+}));
+
+vi.mock('../config/supabase.js', () => ({
+  getSupabaseClient: mockGetSupabaseClient,
+  SUPABASE_BUCKET: 'test-private-documents',
+}));
 
 const pdfBuffer = Buffer.from('%PDF-1.7\nvalid test document');
 let mongod: MongoMemoryReplSet;
@@ -134,42 +141,54 @@ describe('Document file validation', () => {
       size: jpeg.length,
       buffer: jpeg,
     });
-    expect(() => validateFile({
-      originalname: 'empty.pdf',
-      mimetype: 'application/pdf',
-      size: 0,
-      buffer: Buffer.alloc(0),
-    })).toThrow('must not be empty');
-    expect(() => validateFile({
-      originalname: 'large.pdf',
-      mimetype: 'application/pdf',
-      size: MAX_FILE_SIZE + 1,
-      buffer: pdfBuffer,
-    })).toThrow('10 MiB');
-    expect(() => validateFile({
-      originalname: 'wrong.png',
-      mimetype: 'application/pdf',
-      size: pdfBuffer.length,
-      buffer: pdfBuffer,
-    })).toThrow('extension');
-    expect(() => validateFile({
-      originalname: 'fake.pdf',
-      mimetype: 'application/pdf',
-      size: 8,
-      buffer: png,
-    })).toThrow('contents');
-    expect(() => validateFile({
-      originalname: 'fake.gif',
-      mimetype: 'image/gif',
-      size: png.length,
-      buffer: png,
-    })).toThrow('Only PDF');
+    expect(() =>
+      validateFile({
+        originalname: 'empty.pdf',
+        mimetype: 'application/pdf',
+        size: 0,
+        buffer: Buffer.alloc(0),
+      }),
+    ).toThrow('must not be empty');
+    expect(() =>
+      validateFile({
+        originalname: 'large.pdf',
+        mimetype: 'application/pdf',
+        size: MAX_FILE_SIZE + 1,
+        buffer: pdfBuffer,
+      }),
+    ).toThrow('10 MiB');
+    expect(() =>
+      validateFile({
+        originalname: 'wrong.png',
+        mimetype: 'application/pdf',
+        size: pdfBuffer.length,
+        buffer: pdfBuffer,
+      }),
+    ).toThrow('extension');
+    expect(() =>
+      validateFile({
+        originalname: 'fake.pdf',
+        mimetype: 'application/pdf',
+        size: 8,
+        buffer: png,
+      }),
+    ).toThrow('contents');
+    expect(() =>
+      validateFile({
+        originalname: 'fake.gif',
+        mimetype: 'image/gif',
+        size: png.length,
+        buffer: png,
+      }),
+    ).toThrow('Only PDF');
   });
 });
 
 describe('Supabase smoke test diagnostics', () => {
   it('accepts only server-side Supabase key formats for storage credentials', () => {
-    const serviceRolePayload = Buffer.from(JSON.stringify({ role: 'service_role' })).toString('base64url');
+    const serviceRolePayload = Buffer.from(JSON.stringify({ role: 'service_role' })).toString(
+      'base64url',
+    );
     const anonymousPayload = Buffer.from(JSON.stringify({ role: 'anon' })).toString('base64url');
 
     expect(getSupabaseServerKeyType('sb_secret_test-value')).toBe('secret');
@@ -187,7 +206,7 @@ describe('Supabase smoke test diagnostics', () => {
         ...env,
         SUPABASE_SERVICE_ROLE_KEY: 'sb_secret_test-only-secret',
       },
-      ['private smoke-test document contents']
+      ['private smoke-test document contents'],
     );
 
     expect(details).toMatchObject({
@@ -209,7 +228,7 @@ describe('Supabase smoke test diagnostics', () => {
         statusCode: 403,
         code: 'AccessDenied',
       }),
-      env
+      env,
     );
 
     expect(details).toEqual({
@@ -235,7 +254,7 @@ describe('Supabase smoke test diagnostics', () => {
       {
         ...env,
         SUPABASE_STORAGE_AUTHORIZATION_JWT: authorizationJwt,
-      }
+      },
     );
 
     expect(details).toMatchObject({
@@ -261,7 +280,7 @@ describe('Supabase smoke test diagnostics', () => {
         status: 401,
         code: 'AccessDenied',
       }),
-      testEnv
+      testEnv,
     );
 
     const serialized = JSON.stringify(details);
@@ -292,7 +311,7 @@ describe('Document API', () => {
     expect(response.body.data.document.fileName).toBe('identity.pdf');
     expect(response.body.data.document.ownerId).toBeUndefined();
     expect(response.body.data.document.fileChecksum).toBe(
-      '9260151371056588d1d4eb733b7d9a76cea400bc4ac4cec6f0b4a69319cceeb3'
+      '9260151371056588d1d4eb733b7d9a76cea400bc4ac4cec6f0b4a69319cceeb3',
     );
     const storedDocument = await DocumentModel.findById(response.body.data.document.id);
     expect(storedDocument?.storageKey).toMatch(/^[0-9a-f-]{36}$/i);
@@ -363,12 +382,8 @@ describe('Document API', () => {
     const download = await request(app)
       .get(`/api/v1/documents/${id}/download`)
       .set('Cookie', otherUser.cookie);
-    const detail = await request(app)
-      .get(`/api/v1/documents/${id}`)
-      .set('Cookie', otherUser.cookie);
-    const otherUserList = await request(app)
-      .get('/api/v1/documents')
-      .set('Cookie', otherUser.cookie);
+    const detail = await request(app).get(`/api/v1/documents/${id}`).set('Cookie', otherUser.cookie);
+    const otherUserList = await request(app).get('/api/v1/documents').set('Cookie', otherUser.cookie);
     const deletion = await request(app)
       .delete(`/api/v1/documents/${id}`)
       .set('Cookie', otherUser.cookie)
@@ -397,17 +412,25 @@ describe('Document API', () => {
     expect(detail.status).toBe(200);
     expect(detail.body.data.document.id).toBe(id);
 
-    const download = await request(app)
-      .get(`/api/v1/documents/${id}/download`)
-      .set('Cookie', cookie);
+    const download = await request(app).get(`/api/v1/documents/${id}/download`).set('Cookie', cookie);
     expect(download.status).toBe(200);
     expect(download.body.data.url).toBe('https://storage.example/signed-document');
-    expect(signedUrl).toHaveBeenCalledWith(expect.stringMatching(/^[0-9a-f-]{36}$/i), SIGNED_URL_EXPIRY_SECONDS);
+    expect(signedUrl).toHaveBeenCalledWith(
+      expect.stringMatching(/^[0-9a-f-]{36}$/i),
+      SIGNED_URL_EXPIRY_SECONDS,
+    );
 
-    const deletion = await request(app)
+    await request(app)
       .delete(`/api/v1/documents/${id}`)
       .set('Cookie', cookie)
-      .set('X-CSRF-Token', 'test-csrf');
+      .set('X-CSRF-Token', 'test-csrf')
+      .expect(200);
+    expect(removeObject).not.toHaveBeenCalled();
+    const deletion = await request(app)
+      .post('/api/v1/vault/bin/' + id)
+      .set('Cookie', cookie)
+      .set('X-CSRF-Token', 'test-csrf')
+      .send({ action: 'purge' });
     expect(deletion.status).toBe(200);
     expect(removeObject).toHaveBeenCalledOnce();
     expect(await DocumentModel.findById(id)).toBeNull();
@@ -419,10 +442,17 @@ describe('Document API', () => {
     const upload = await uploadRequest(cookie);
     existsObject.mockResolvedValueOnce({ data: false, error: { status: 404 } });
 
-    const deletion = await request(app)
+    await request(app)
       .delete(`/api/v1/documents/${upload.body.data.document.id}`)
       .set('Cookie', cookie)
-      .set('X-CSRF-Token', 'test-csrf');
+      .set('X-CSRF-Token', 'test-csrf')
+      .expect(200);
+    expect(removeObject).not.toHaveBeenCalled();
+    const deletion = await request(app)
+      .post('/api/v1/vault/bin/' + upload.body.data.document.id)
+      .set('Cookie', cookie)
+      .set('X-CSRF-Token', 'test-csrf')
+      .send({ action: 'purge' });
 
     expect(deletion.status).toBe(200);
     expect(removeObject).not.toHaveBeenCalled();
@@ -443,6 +473,13 @@ describe('Document API', () => {
     expect(health.status).toBe(200);
   });
 
+  it('refuses an unknown storage privacy flag before uploading bytes', async () => {
+    storageClient.storage.getBucket.mockResolvedValueOnce({ data: {}, error: null });
+    const { cookie } = await createAuthenticatedUser();
+    expect((await uploadRequest(cookie)).status).toBe(503);
+    expect(uploadObject).not.toHaveBeenCalled();
+  });
+
   it('rejects public storage buckets and does not expose provider error details', async () => {
     setStorageClient({ publicBucket: true });
     const { cookie } = await createAuthenticatedUser();
@@ -454,7 +491,9 @@ describe('Document API', () => {
 
   it('cleans up the uploaded object and quota reservation if database persistence fails', async () => {
     const { user, cookie } = await createAuthenticatedUser();
-    const createSpy = vitest.spyOn(DocumentModel, 'create').mockRejectedValueOnce(new Error('database failure'));
+    const createSpy = vitest
+      .spyOn(DocumentModel, 'create')
+      .mockRejectedValueOnce(new Error('database failure'));
 
     try {
       const response = await uploadRequest(cookie);
@@ -467,18 +506,31 @@ describe('Document API', () => {
     }
   });
 
-  it('restores document visibility when storage deletion fails', async () => {
+  it('retains the purge lock and quota when storage deletion fails', async () => {
     const { user, cookie } = await createAuthenticatedUser();
     const upload = await uploadRequest(cookie);
     removeObject.mockResolvedValueOnce({ error: { message: 'private provider details' } });
-    const deletion = await request(app)
+    await request(app)
       .delete(`/api/v1/documents/${upload.body.data.document.id}`)
       .set('Cookie', cookie)
-      .set('X-CSRF-Token', 'test-csrf');
+      .set('X-CSRF-Token', 'test-csrf')
+      .expect(200);
+    expect(removeObject).not.toHaveBeenCalled();
+    const deletion = await request(app)
+      .post('/api/v1/vault/bin/' + upload.body.data.document.id)
+      .set('Cookie', cookie)
+      .set('X-CSRF-Token', 'test-csrf')
+      .send({ action: 'purge' });
 
     expect(deletion.status).toBe(503);
     expect(deletion.body.error.message).toBe('Document deletion failed');
-    expect(await DocumentModel.countDocuments({ _id: upload.body.data.document.id, isDeleted: false })).toBe(1);
+    expect(
+      await DocumentModel.countDocuments({
+        _id: upload.body.data.document.id,
+        isDeleted: true,
+        purging: true,
+      }),
+    ).toBe(1);
     expect((await User.findById(user._id))?.storageUsedBytes).toBe(pdfBuffer.length);
   });
 
@@ -486,13 +538,22 @@ describe('Document API', () => {
     const { user, cookie } = await createAuthenticatedUser();
     const upload = await uploadRequest(cookie);
     const documentId = upload.body.data.document.id;
-    const updateSpy = vitest.spyOn(User, 'updateOne').mockRejectedValueOnce(new Error('database unavailable'));
+    const updateSpy = vitest
+      .spyOn(User, 'updateOne')
+      .mockRejectedValueOnce(new Error('database unavailable'));
 
     try {
-      const deletion = await request(app)
+      await request(app)
         .delete(`/api/v1/documents/${documentId}`)
         .set('Cookie', cookie)
-        .set('X-CSRF-Token', 'test-csrf');
+        .set('X-CSRF-Token', 'test-csrf')
+        .expect(200);
+      expect(removeObject).not.toHaveBeenCalled();
+      const deletion = await request(app)
+        .post('/api/v1/vault/bin/' + documentId)
+        .set('Cookie', cookie)
+        .set('X-CSRF-Token', 'test-csrf')
+        .send({ action: 'purge' });
 
       expect(deletion.status).toBe(503);
       expect(await DocumentModel.countDocuments({ _id: documentId, isDeleted: true })).toBe(1);
@@ -531,10 +592,325 @@ describe('Document API', () => {
       expect(response.body.error.message).toBe('Document upload failed');
       expect((await User.findById(user._id))?.storageUsedBytes).toBe(pdfBuffer.length);
       expect(errorSpy).toHaveBeenCalledWith(
-        '[Documents] Failed to clean up an incomplete storage upload'
+        '[Documents] Failed to clean up an incomplete storage upload',
       );
     } finally {
       errorSpy.mockRestore();
     }
   });
+});
+
+function api(cookie: string) {
+  const headers = { Cookie: cookie, 'X-CSRF-Token': 'test-csrf' };
+  return {
+    get: (path: string) =>
+      request(app)
+        .get('/api/v1/' + path)
+        .set(headers),
+    post: (path: string) =>
+      request(app)
+        .post('/api/v1/' + path)
+        .set(headers),
+    put: (path: string) =>
+      request(app)
+        .put('/api/v1/' + path)
+        .set(headers),
+    patch: (path: string) =>
+      request(app)
+        .patch('/api/v1/' + path)
+        .set(headers),
+    delete: (path: string) =>
+      request(app)
+        .delete('/api/v1/' + path)
+        .set(headers),
+  };
+}
+async function family() {
+  const owner = await createAuthenticatedUser(),
+    recipient = await createAuthenticatedUser();
+  const a = api(owner.cookie),
+    b = api(recipient.cookie);
+  const inv = (
+    await a.post('invitations').send({ email: recipient.user.email, role: 'member' }).expect(201)
+  ).body.data.invitation;
+  await b
+    .patch('invitations/' + inv.id + '/respond')
+    .send({ action: 'accept' })
+    .expect(200);
+  const id = (await uploadRequest(owner.cookie).expect(201)).body.data.document.id;
+  const grant = (permission: string, workspaceId = inv.workspaceId) =>
+    a.put('vault/share/' + id).send({ recipient: recipient.user.id, workspaceId, permission });
+  return { owner, recipient, a, b, id, grant, workspaceId: inv.workspaceId };
+}
+const metadata = {
+  title: 'Renewed policy',
+  category: 'insurance',
+  issueDate: '',
+  expiryDate: '2040-01-01',
+};
+describe('Vault lifecycle', () => {
+  it('enforces verified grants, editor limits, immutable history, quota, revocation and timeline privacy', async () => {
+    const { a, b, owner, id, grant, recipient } = await family();
+    const versions = 'vault/versions/' + id;
+    await b.get('documents/' + id + '/preview').expect(404);
+    await grant('view').expect(403);
+    await User.updateOne({ _id: recipient.user._id }, { isEmailVerified: true });
+    await grant('view', new Types.ObjectId().toString()).expect(403);
+    await grant('view').expect(200);
+    await b.get('documents/' + id + '/download').expect(200);
+    await b
+      .patch('vault/metadata/' + id)
+      .send(metadata)
+      .expect(403);
+    await b.delete('documents/' + id).expect(404);
+    await grant('edit').expect(200);
+    await b
+      .put('vault/share/' + id)
+      .send({})
+      .expect(403);
+    await b
+      .patch('vault/metadata/' + id)
+      .send(metadata)
+      .expect(200);
+    const next = Buffer.from('%PDF-1.7\nversion two');
+    await b.post(versions).attach('file', next, 'new.pdf').expect(200);
+    await b
+      .post(versions + '/1')
+      .send({ action: 'restore' })
+      .expect(403);
+    await b
+      .post(versions + '/1')
+      .send({ action: 'preview' })
+      .expect(200);
+    await a
+      .post(versions + '/1')
+      .send({ action: 'restore' })
+      .expect(200);
+    const list = (await a.get(versions).expect(200)).body.data;
+    expect(list).toHaveLength(3);
+    expect(JSON.stringify(list)).not.toContain('storageKey');
+    expect((await User.findById(owner.user.id))?.storageUsedBytes).toBe(pdfBuffer.length + next.length);
+    expect((await b.get('vault/activity?document=' + id)).body.data.events.length).toBeGreaterThan(1);
+    await grant('revoke').expect(200);
+    await b.get(versions).expect(404);
+    await b
+      .post(versions + '/1')
+      .send({ action: 'download' })
+      .expect(404);
+    expect((await b.get('vault/activity?document=' + id)).body.data.events).toHaveLength(0);
+    await a.delete('documents/' + id).expect(200);
+    await a
+      .post('vault/bin/' + id)
+      .send({ action: 'purge' })
+      .expect(200);
+    expect(removeObject).toHaveBeenCalledTimes(2);
+    expect((await User.findById(owner.user.id))?.storageUsedBytes).toBe(0);
+  });
+  it('blocks cross-owner folders and invalidates a grant on removal and rejoin', async () => {
+    const { a, b, id, workspaceId, recipient, grant } = await family();
+    const folder = (await a.post('folders').send({ name: 'Private' }).expect(201)).body.data.folder;
+    expect((await b.get('folders')).body.data.folders).toHaveLength(0);
+    await b.delete('folders/' + folder.id).expect(404);
+    await User.updateOne({ _id: recipient.user.id }, { isEmailVerified: true });
+    await grant('view').expect(200);
+    await a.delete('invitations/members/' + recipient.user.id).expect(200);
+    await b.get('documents/' + id).expect(404);
+    await WorkspaceMember.create({ workspaceId, userId: recipient.user.id, role: 'member' });
+    await b.get('documents/' + id).expect(404);
+  });
+  it('suspends alerts and checklist links, restores to root and only purges due files', async () => {
+    const { a, b, id, workspaceId, recipient, grant } = await family();
+    await User.updateOne({ _id: recipient.user.id }, { isEmailVerified: true });
+    await grant('view').expect(200);
+    const folder = (await a.post('folders').send({ name: 'Home' })).body.data.folder;
+    await a
+      .patch('documents/' + id + '/move')
+      .send({ folderId: folder.id })
+      .expect(200);
+    await a
+      .patch('vault/metadata/' + id)
+      .send(metadata)
+      .expect(200);
+    const change = (body: object) => a.post('vault/checklist').send(body).expect(200);
+    const profile = (
+      await change({ action: 'create', workspaceId, name: 'Sam', relationship: 'Father' })
+    ).body.data.id;
+    await change({ action: 'template', id: profile, category: 'Identity' });
+    const item = async () => (await a.get('vault/checklist').expect(200)).body.data.profiles[0].items[0];
+    await change({ action: 'item', id: profile, item: (await item()).id, document: id });
+    await b
+      .post('vault/checklist')
+      .send({ action: 'add', id: profile, label: 'x', category: 'test' })
+      .expect(404);
+    expect((await item()).status).toBe('Uploaded');
+    const active = () => Reminder.countDocuments({ documentId: id, status: 'active' });
+    expect(await active()).toBe(6);
+    await a.delete('documents/' + id).expect(200);
+    await b.get('documents/' + id).expect(404);
+    expect((await a.get('documents')).body.data.documents).toHaveLength(0);
+    expect((await a.get('vault/bin')).body.data).toHaveLength(1);
+    expect((await b.get('vault/bin')).body.data).toHaveLength(0);
+    await b
+      .post('vault/bin/' + id)
+      .send({ action: 'restore' })
+      .expect(409);
+    expect(await active()).toBe(0);
+    expect((await item()).status).toBe('Missing');
+    await DocumentService.reconcilePendingDeletions();
+    expect(removeObject).not.toHaveBeenCalled();
+    await Folder.updateOne({ _id: folder.id }, { isDeleted: true });
+    await a
+      .post('vault/bin/' + id)
+      .send({ action: 'restore' })
+      .expect(200);
+    expect((await DocumentModel.findById(id))?.folderId).toBeNull();
+    expect((await item()).status).toBe('Uploaded');
+    expect(await active()).toBe(6);
+    await a.delete('documents/' + id).expect(200);
+    const binned = await DocumentModel.findById(id);
+    expect(binned!.purgeAt!.getTime()-binned!.deletedAt!.getTime()).toBe(30*86400000);
+    // Exact selector from the previous worker at 20e9f42
+    expect(await DocumentModel.countDocuments({isPersonal:true,isDeleted:true})).toBe(0);
+    await DocumentModel.updateOne({ _id: id }, { purgeAt: new Date(0),purging:true,deletedAt:new Date(Date.now()-30*86400000+60000) });
+    await DocumentService.reconcilePendingDeletions();
+    expect(removeObject).not.toHaveBeenCalled();
+    expect(await DocumentModel.findById(id)).not.toBeNull();
+    await DocumentModel.updateOne({_id:id},{deletedAt:new Date(Date.now()-30*86400000)});
+    await DocumentService.reconcilePendingDeletions();
+    expect(await DocumentModel.findById(id)).toBeNull();
+    expect(await Reminder.countDocuments({ documentId: id })).toBe(0);
+  });
+  it('uses local 9AM, unique notification keys and a recoverable email lease', async () => {
+    expect(deliveryTime(new Date('2040-01-01'), 7, 'Asia/Kolkata').toISOString()).toBe(
+      '2039-12-25T03:30:00.000Z',
+    );
+    const { a, id, owner } = await family();
+    await a
+      .patch('vault/metadata/' + id)
+      .send(metadata)
+      .expect(200);
+    expect((await Reminder.distinct('daysBefore', { documentId: id })).sort((a, b) => a - b)).toEqual([
+      0, 7, 15, 30, 60, 90,
+    ]);
+    await User.updateOne({ _id: owner.user.id }, { isEmailVerified: true, emailAlerts: true });
+    const job = await Reminder.findOneAndUpdate(
+      { documentId: id, daysBefore: 90 },
+      { dueDate: new Date(Date.now() - 1000) },
+    );
+    const mail = vi
+      .spyOn(EmailService, 'expiry')
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValue(undefined);
+    try {
+      await Promise.all([
+        ReminderService.checkAndGenerateReminders(),
+        ReminderService.checkAndGenerateReminders(),
+      ]);
+      expect((await Reminder.findById(job!.id))?.status).toBe('failed');
+      await Reminder.updateOne({ _id: job!.id }, { lease: new Date(0) });
+      await ReminderService.checkAndGenerateReminders();
+      expect((await Reminder.findById(job!.id))?.status).toBe('completed');
+      expect(await Notification.countDocuments({ deliveryKey: job!.key })).toBe(1);
+      expect(mail).toHaveBeenCalledTimes(2);
+    } finally {
+      mail.mockRestore();
+    }
+  });
+  it('calculates expiry and exclusion independently', () => {
+    expect(status(true)).toBe('Not applicable');
+    expect(status(false, { expiryDate: new Date(0) }, 1)).toBe('Expired');
+    expect(status(false, { expiryDate: new Date(100) }, 1)).toBe('Expiring soon');
+  });
+});
+
+it('leaves legacy data alone in dry-run and initializes versions exactly once', async () => {
+  const { a, id } = await family();
+  await a
+    .patch('vault/metadata/' + id)
+    .send(metadata)
+    .expect(200);
+  await DocumentModel.updateOne({ _id: id }, { $unset: { versions: 1 } });
+  expect((await migrate(false)).initialVersions).toBe(1);
+  expect((await DocumentModel.findById(id))?.versions).toHaveLength(0);
+  await migrate(true);
+  expect((await migrate(true)).initialVersions).toBe(0);
+  expect((await DocumentModel.findById(id))?.versions).toHaveLength(1);
+  expect(await Reminder.countDocuments({ documentId: id })).toBe(6);
+});
+it('keeps concurrent replacement numbers contiguous and charges only committed content', async () => {
+  const { a, id, owner } = await family();
+  const upload = (n: number) =>
+    a.post('vault/versions/' + id).attach('file', Buffer.from('%PDF-1.7\\nrevision' + n), 'test.pdf');
+  const results = await Promise.all([upload(1), upload(2)]);
+  expect(results.some((r) => r.status === 200)).toBe(true);
+  expect(results.every((r) => [200, 409].includes(r.status))).toBe(true);
+  const doc = await DocumentModel.findById(id);
+  expect(doc!.versions.map((v) => v.number)).toEqual(doc!.versions.map((_, i) => i + 1));
+  expect((await User.findById(owner.user.id))?.storageUsedBytes).toBe(
+    doc!.versions.reduce((sum, v) => sum + v.fileSize, 0),
+  );
+});
+it('lists safe session summaries, updates preferences and revokes sessions', async () => {
+  const { a, owner } = await family();
+  const account = (await a.get('vault/account').expect(200)).body.data;
+  expect(account.sessions[0].current).toBe(true);
+  expect(JSON.stringify(account)).not.toContain('tokenHash');
+  await a
+    .put('vault/preferences')
+    .send({ emailAlerts: false, appAlerts: true, intervals: [30, 3] })
+    .expect(200);
+  expect((await User.findById(owner.user.id))?.intervals).toEqual([30, 3]);
+  await a.delete('vault/sessions/all').expect(200);
+  await a.get('vault/account').expect(401);
+});
+
+import { PasswordService } from '../services/passwordService.js';
+it('requires the current password and revokes other sessions without exposing tokens', async () => {
+  const { owner, a } = await family();
+  const current = 'InitialSecret9!';
+  await User.updateOne(
+    { _id: owner.user.id },
+    { passwordHash: await PasswordService.hashPassword(current) },
+  );
+  const other = await Session.create({
+    userId: owner.user.id,
+    tokenHash: 'synthetic-other-session',
+    expiresAt: new Date(Date.now() + 60000),
+  });
+  const password = 'NextSecret9!';
+  await a.put('vault/password').send({ current: 'wrong', password }).expect(403);
+  expect((await Session.findById(other.id))?.isValid).toBe(true);
+  await a.put('vault/password').send({ current, password }).expect(200);
+  expect((await Session.findById(other.id))?.isValid).toBe(false);
+  await a.get('vault/account').expect(200);
+  expect(
+    await PasswordService.verifyPassword(
+      password,
+      (await User.findById(owner.user.id).select('+passwordHash'))!.passwordHash,
+    ),
+  ).toBe(true);
+}, 15000);
+it('atomically preserves nested contents and scopes family changes to the owner', async () => {
+  const { a, b, id, workspaceId, recipient } = await family();
+  await b
+    .patch('vault/family/' + workspaceId)
+    .send({ name: 'Wrong' })
+    .expect(403);
+  await a
+    .patch('vault/family/' + workspaceId)
+    .send({ name: 'New family' })
+    .expect(200);
+  await a
+    .patch('vault/family/' + workspaceId)
+    .send({ member: recipient.user.id, role: 'viewer' })
+    .expect(200);
+  const parent = (await a.post('folders').send({ name: 'Parent' })).body.data.folder;
+  const child = (await a.post('folders').send({ name: 'Child', parentId: parent.id })).body.data.folder;
+  await a
+    .patch('documents/' + id + '/move')
+    .send({ folderId: parent.id })
+    .expect(200);
+  await a.delete('folders/' + parent.id).expect(200);
+  expect((await DocumentModel.findById(id))?.folderId).toBeNull();
+  expect((await Folder.findById(child.id))?.parentId).toBeNull();
 });
