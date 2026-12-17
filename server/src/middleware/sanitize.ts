@@ -12,7 +12,7 @@ function cleanObject(target: unknown): unknown {
   const cleaned: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(target as Record<string, unknown>)) {
     // Prohibit MongoDB operator injection keys starting with $ or containing .
-    if (key.startsWith('$') || key.includes('.')) {
+    if (['__proto__','constructor','prototype'].includes(key) || key.startsWith('$') || key.includes('.')) {
       continue;
     }
     cleaned[key] = cleanObject(value);
