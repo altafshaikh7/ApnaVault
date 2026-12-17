@@ -80,11 +80,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const logout = async (): Promise<void> => {
-    try {
-      await apiClient.post('/auth/logout');
-    } finally {
-      setUser(null);
-    }
+    await apiClient.post('/auth/logout');
+    apiClient.setCsrfToken(null);
+    setUser(null);
   };
 
   const refreshUser = async (): Promise<void> => {
