@@ -85,7 +85,8 @@ export const DashboardPage: React.FC = () => {
           </p>
         </div>
 
-        <div className="flex items-center gap-2.5 shrink-0">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <Link to="/upload?scan=1" className="text-sm font-semibold text-emerald-800">Scan document</Link>
           <Link to="/upload">
             <Button variant="primary" size="sm" leftIcon={<UploadCloud className="w-4 h-4" />}>
               Upload Document
