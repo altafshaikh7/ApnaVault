@@ -1,3 +1,4 @@
+import {Duplicates} from '../pages/Duplicates.js';
 import {Checklist} from '../pages/Checklist.js';
 import { Bin,Shared,Activity } from '../pages/VaultPages.js';
 import React from 'react';
@@ -67,6 +68,7 @@ export const AppRoutes: React.FC = () => {
         <Route path="/dashboard" element={<DashboardPage />} />
         <Route path="/documents" element={<DocumentsPage />} />
         <Route path="/documents/:id" element={<DocumentDetailPage />} />
+        <Route path="/duplicates" element={<Duplicates/>}/>
         <Route path="/upload" element={<UploadPage />} />
         <Route path="/search" element={<SearchPage />} />
         <Route path="/family" element={<FamilyPage />} />
