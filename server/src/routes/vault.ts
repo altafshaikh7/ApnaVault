@@ -215,7 +215,7 @@ vault.patch(
   endpoint(async (user, req) => {
     const { doc } = await authorize(user, oid.parse(req.params.id), 'edit');
     const b = metadataSchema
-      .omit({ folderId: true })
+      .omit({ folderId: true, profileId:true,requestKey:true,confirmMatch:true })
       .extend({
         issueDate: z.union([z.iso.date(), z.literal('')]),
         expiryDate: z.union([z.iso.date(), z.literal('')]),
@@ -263,7 +263,7 @@ vault.post(
   receiveDocument,
   endpoint(async (user, req) => {
     const b = z
-      .object({ notes: z.string().trim().max(500).optional(), expiryDate: z.iso.date().optional() })
+      .object({ requestKey:z.uuid().optional(), notes: z.string().trim().max(500).optional(), expiryDate: z.iso.date().optional() })
       .parse(req.body);
     await appendVersion(user, oid.parse(req.params.id), b, req.file);
     return null;
