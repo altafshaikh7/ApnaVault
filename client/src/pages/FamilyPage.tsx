@@ -43,7 +43,6 @@ export const FamilyPage: React.FC = () => {
   const [processingId, setProcessingId] = useState<string | null>(null);
 
   const loadData = useCallback(async () => {
-    setActionError(null);
     try {
       const [workspaceRes, sentRes, myRes] = await Promise.allSettled([
         apiClient.get<{ success: boolean; data: { workspace: Workspace; members: WorkspaceMember[] } }>(
@@ -57,6 +56,8 @@ export const FamilyPage: React.FC = () => {
         ),
       ]);
 
+      setActionError(null);
+      if([workspaceRes,sentRes,myRes].some(r=>r.status==='rejected'))setActionError('Could not load all family information. Please reload.');
       if (workspaceRes.status === 'fulfilled' && workspaceRes.value?.data) {
         setWorkspace(workspaceRes.value.data.workspace);
         setMembers(workspaceRes.value.data.members || []);
@@ -74,8 +75,15 @@ export const FamilyPage: React.FC = () => {
     }
   }, []);
 
+  const updateFamily=async(change:object)=>{
+    if(!workspace)return;
+    try{await apiClient.patch('/vault/family/'+workspace.id,change);await loadData()}
+    catch(err){setActionError(err instanceof Error?err.message:'Could not update workspace')}
+  };
+
   useEffect(() => {
-    loadData();
+    const timer=window.setTimeout(loadData,0);
+    return ()=>window.clearTimeout(timer);
   }, [loadData]);
 
   const handleInviteSubmit = async (e: React.FormEvent) => {
@@ -91,7 +99,7 @@ export const FamilyPage: React.FC = () => {
         role: inviteRole,
       });
 
-      setActionNotice(`Invitation sent successfully to ${inviteEmail} as ${inviteRole}.`);
+      setActionNotice(`In-app invitation created for ${inviteEmail} as ${inviteRole}.`);
       setInviteEmail('');
       setIsInviteModalOpen(false);
 
@@ -187,7 +195,8 @@ export const FamilyPage: React.FC = () => {
         <Button
           variant="primary"
           size="sm"
-          onClick={() => {
+          disabled={workspace?.currentUserRole!=='owner'}
+            onClick={() => {
             setInviteError(null);
             setIsInviteModalOpen(true);
           }}
@@ -320,7 +329,10 @@ export const FamilyPage: React.FC = () => {
               )}
             </div>
             <h2 className="text-lg font-bold text-slate-900">
-              {workspace?.name || 'Sharma Family Vault'}
+              {workspace?.name || 'Family workspace'}
+              {workspace?.currentUserRole==='owner'&&<button className="ml-3 text-xs underline" onClick={()=>{
+                const name=window.prompt('Family name',workspace.name);if(name)void updateFamily({name})
+              }}>Rename</button>}
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">
               Primary workspace for shared household records
@@ -328,7 +340,7 @@ export const FamilyPage: React.FC = () => {
           </div>
           <div className="text-right">
             <span className="text-2xl font-bold text-slate-900">
-              {members.length || 1}
+              {members.length}
             </span>
             <p className="text-[11px] text-slate-400">Total Member{members.length !== 1 ? 's' : ''}</p>
           </div>
@@ -383,7 +395,9 @@ export const FamilyPage: React.FC = () => {
                   </div>
                   <div className="flex items-center gap-3">
                     <span className="text-xs font-medium text-slate-600 capitalize">
-                      {member.role === 'owner' ? 'Full Permissions' : `${member.role} Access`}
+                      {workspace?.currentUserRole==='owner'&&member.role!=='owner'?<select aria-label={'Role for '+member.name} value={member.role} onChange={e=>updateFamily({member:member.userId,role:e.target.value})}>
+                      <option value="member">Member</option><option value="viewer">Viewer</option><option value="admin">Admin</option>
+                    </select>:member.role}
                     </span>
                     {(workspace?.currentUserRole === 'owner' || workspace?.currentUserRole === 'admin') &&
                       member.role !== 'owner' &&
@@ -434,12 +448,13 @@ export const FamilyPage: React.FC = () => {
             <EmptyState
               icon={<Clock className="w-6 h-6 text-slate-400" />}
               title="No pending invitations"
-              description="When you invite family members via email, their invitation status will show here."
+              description="When you invite family members, their invitation status will show here."
               action={
                 <Button
                   variant="outline"
                   size="sm"
-                  onClick={() => {
+                  disabled={workspace?.currentUserRole!=='owner'}
+            onClick={() => {
                     setInviteError(null);
                     setIsInviteModalOpen(true);
                   }}
@@ -500,25 +515,25 @@ export const FamilyPage: React.FC = () => {
           <div className="p-3.5 bg-slate-50 rounded-lg border border-slate-100">
             <h4 className="font-bold text-slate-900 mb-1">Owner</h4>
             <p className="text-slate-500 leading-relaxed">
-              Full control over the workspace, billing, memberships, and data retention.
+              Manages family name, roles, invitations and membership. Private files stay private.
             </p>
           </div>
           <div className="p-3.5 bg-slate-50 rounded-lg border border-slate-100">
             <h4 className="font-bold text-slate-900 mb-1">Admin</h4>
             <p className="text-slate-500 leading-relaxed">
-              Can invite members, manage shared documents, and configure reminder settings.
+              Can remove non-admin members. Document access requires an explicit grant.
             </p>
           </div>
           <div className="p-3.5 bg-slate-50 rounded-lg border border-slate-100">
             <h4 className="font-bold text-slate-900 mb-1">Member</h4>
             <p className="text-slate-500 leading-relaxed">
-              Can upload documents to the workspace and view files shared with the family.
+              Can manage personal files and access files shared directly with them.
             </p>
           </div>
           <div className="p-3.5 bg-slate-50 rounded-lg border border-slate-100">
             <h4 className="font-bold text-slate-900 mb-1">Viewer</h4>
             <p className="text-slate-500 leading-relaxed">
-              Read-only access to view and download shared files. Ideal for elder parents.
+              Cannot administer the family. Owners choose access for each shared file.
             </p>
           </div>
         </div>
@@ -529,7 +544,7 @@ export const FamilyPage: React.FC = () => {
         isOpen={isInviteModalOpen}
         onClose={() => setIsInviteModalOpen(false)}
         title="Invite Family Member"
-        description="Send an email invitation to join your family workspace"
+        description="The recipient can accept this invitation in ApnaVault using this email address."
         footer={
           <>
             <Button
@@ -580,15 +595,15 @@ export const FamilyPage: React.FC = () => {
               className="block w-full rounded-lg border border-slate-300 py-2 px-3 text-xs text-slate-900 bg-white focus:outline-none focus:ring-2 focus:ring-slate-900"
             >
               <option value="member">Member — Can upload and view shared files</option>
-              <option value="admin">Admin — Can invite members and manage shared files</option>
-              <option value="viewer">Viewer — Read-only access (Recommended for parents/children)</option>
+              <option value="admin">Admin - Can remove non-admin members</option>
+              <option value="viewer">Viewer - No workspace administration</option>
             </select>
           </div>
 
           <div className="p-3 bg-slate-50 rounded-lg border border-slate-100 flex items-start gap-2 text-xs text-slate-600">
             <Info className="w-4 h-4 text-slate-400 shrink-0 mt-0.5" />
             <span>
-              Your personal documents remain strictly private unless you explicitly choose to share them with the workspace.
+              Your personal documents remain strictly private unless you explicitly share them with an individual.
             </span>
           </div>
         </form>
