@@ -4,7 +4,7 @@ export interface Reminder {
   documentTitle: string;
   dueDate: string;
   daysBefore: number;
-  status: 'active' | 'dismissed' | 'completed';
+  status: 'failed' | 'active' | 'dismissed' | 'completed';
   notes?: string;
   createdAt: string;
 }
