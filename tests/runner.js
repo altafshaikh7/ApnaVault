@@ -5,6 +5,35 @@ const report = (step, extra = {}) =>
     body: JSON.stringify({ step, ...extra }),
   });
 const frame = document.querySelector('iframe');
+const browserDiagnostics = { consoleErrors: [], failedRequests: [] };
+const observeBrowser = () => {
+  const win = frame.contentWindow;
+  if (!win) return;
+  win.addEventListener('error', (event) => {
+    browserDiagnostics.consoleErrors.push(event.message || 'Browser runtime error');
+  });
+  win.addEventListener('unhandledrejection', (event) => {
+    browserDiagnostics.consoleErrors.push(String(event.reason));
+  });
+  const fetch = win.fetch.bind(win);
+  win.fetch = async (input, options) => {
+    const url = typeof input === 'string' ? input : input.url;
+    const method = options?.method || 'GET';
+    try {
+      const response = await fetch(input, options);
+      if (!response.ok) {
+        browserDiagnostics.failedRequests.push(`${method} ${new URL(url, win.location.href).pathname} ${response.status}`);
+      }
+      return response;
+    } catch (error) {
+      browserDiagnostics.failedRequests.push(
+        `${method} ${new URL(url, win.location.href).pathname} ${error instanceof Error ? error.message : 'network error'}`,
+      );
+      throw error;
+    }
+  };
+};
+frame.addEventListener('load', observeBrowser);
 const doc = () => frame.contentDocument;
 const select = (s) => doc()?.querySelector(s);
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -53,7 +82,11 @@ const login = async (name) => {
   await field('input[type=email]', name + '@example.test');
   await field('input[type=password]', 'SyntheticOnly1!');
   await button('Sign In');
-  await expectText('Family Dashboard');
+  await wait(
+    () => frame.contentWindow.location.pathname !== '/login',
+    'authenticated navigation after login',
+  );
+  await expectText('Sign Out');
 };
 const logout = async () => {
   if (frame.clientWidth < 1024) select('[aria-label="Open navigation menu"]').click();
@@ -204,5 +237,12 @@ try {
   await expectText('Document not found');
   await report('Revocation enforced', { done: true });
 } catch (e) {
-  await report('Browser assertion failed', { error: e.message });
+  await report('Browser assertion failed', {
+    error: e instanceof Error ? e.message : String(e),
+    currentUrl: frame.contentWindow?.location.href,
+    title: doc()?.title,
+    pageText: doc()?.body?.innerText.slice(0, 1200),
+    consoleErrors: browserDiagnostics.consoleErrors.slice(-20),
+    failedRequests: browserDiagnostics.failedRequests.slice(-20),
+  });
 }
