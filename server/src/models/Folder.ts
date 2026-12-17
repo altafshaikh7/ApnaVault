@@ -54,8 +54,8 @@ const folderSchema = new Schema<IFolder>(
 
 // Prevent duplicate active folder names within the same parent folder in a workspace
 folderSchema.index(
-  { workspaceId: 1, parentId: 1, name: 1, isDeleted: 1 },
-  { unique: true }
+  { ownerId:1,workspaceId: 1, parentId: 1, name: 1 },
+  { unique: true,partialFilterExpression:{isDeleted:false} }
 );
 
 export const Folder = mongoose.model<IFolder>('Folder', folderSchema);
