@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 180" width="1000" height="180" role="img" aria-labelledby="title">
+  <title id="title">ApnaVault</title>
+  <defs>
+    <radialGradient id="light" cy="100%" r="90%">
+      <stop stop-color="#0b3940"/><stop offset="1" stop-color="#0d1629"/>
+    </radialGradient>
+    <linearGradient id="fade">
+      <stop stop-color="#26d8ac" stop-opacity=".04"/><stop offset="1" stop-color="#26d8ac" stop-opacity=".72"/>
+    </linearGradient>
+    <g id="rails" fill="none" stroke="url(#fade)" stroke-width="1.5">
+      <path d="M0 42H94Q110 42 124 56L144 76Q158 90 174 90H226"/>
+      <path d="M0 90H126"/>
+      <path d="M0 138H94Q110 138 124 124L144 104"/>
+      <circle cx="231" cy="90" r="4" stroke="#3ad6b0" fill="#0c2030"/>
+    </g>
+    <path id="shield" d="M0 -39 Q17 -28 34 -26 V-3 Q34 24 0 39 Q-34 24 -34 -3 V-26 Q-17 -28 0 -39Z"/>
+  </defs>
+  <style>
+    @keyframes trace {0%,100%{stroke-dashoffset:240} 60%,85%{stroke-dashoffset:0}}
+    @keyframes reveal {0%{opacity:.35;transform:translateY(5px)} 100%{opacity:1;transform:translateY(0)}}
+    @keyframes glow {0%,100%{fill:#48e4bb}50%{fill:#b9ffed}}
+    @media (prefers-reduced-motion:no-preference) {
+      .trace {animation:trace 6s ease-in-out infinite}
+      .word {animation:reveal .9s ease-out both}
+      .accent {animation:glow 6s ease-in-out infinite}
+    }
+  </style>
+  <rect width="1000" height="180" rx="22" fill="url(#light)"/>
+  <use href="#rails"/><use href="#rails" transform="translate(1000 0) scale(-1 1)"/>
+  <g transform="translate(315 90)" stroke-linejoin="round">
+    <use href="#shield" fill="#0e333b" stroke="#149e86" stroke-width="4"/>
+    <use href="#shield" class="trace" stroke-dasharray="240" fill="none" stroke="#63ffcf" stroke-width="4"/>
+    <path d="M-13 -1L-3 9 15 -10" stroke="#6bf5d0" stroke-width="5" stroke-linecap="round" fill="none"/>
+  </g>
+  <text class="word" x="550" y="117" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="78" font-weight="700" letter-spacing="-3" fill="#f8fafc">Apna<tspan class="accent" fill="#48e4bb">Vault</tspan></text>
+</svg>
