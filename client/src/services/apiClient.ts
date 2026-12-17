@@ -14,6 +14,31 @@ export function getCookie(name: string): string | null {
   return match ? decodeURIComponent(match[3]) : null;
 }
 
+export function uploadMultipart<T>(path:string,body:FormData,signal:AbortSignal,onProgress:(ratio:number)=>void){
+ return new Promise<T>((resolve,reject)=>{
+  const xhr=new XMLHttpRequest();
+  const abort=()=>xhr.abort();
+  signal.throwIfAborted();
+  xhr.open('POST',BASE_URL+path);
+  xhr.withCredentials=true;
+  xhr.responseType='json';
+  xhr.timeout=180000;
+  xhr.setRequestHeader('X-CSRF-Token',inMemoryCsrfToken||getCookie('apnavault_csrf')||'');
+  xhr.upload.onprogress=e=>{if(e.lengthComputable)onProgress(e.loaded/e.total)};
+  xhr.upload.onload=()=>onProgress(1);
+  xhr.onload=()=>{
+    const err=xhr.response?.error;
+    if(xhr.status>=200&&xhr.status<300&&xhr.response?.success)resolve(xhr.response.data);
+    else reject(new ApiException(err?.message||'Upload failed',xhr.status,err?.code,err?.details));
+  };
+  xhr.ontimeout=xhr.onerror=()=>reject(new Error('Connection lost. Retry to check the saved result.'));
+  xhr.onabort=()=>reject(new DOMException('Cancelled','AbortError'));
+  signal.addEventListener('abort',abort,{once:true});
+  xhr.onloadend=()=>signal.removeEventListener('abort',abort);
+  xhr.send(body);
+ });
+}
+
 interface RequestOptions extends RequestInit {
   params?: Record<string, string | number | boolean | undefined>;
 }
