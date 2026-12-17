@@ -97,6 +97,7 @@ export const DocumentCard: React.FC<DocumentCardProps> = ({
                     window.location.href = `/documents/${document.id}`;
                   },
                 },
+                {id:'share',label:'Share',onClick:()=>{window.location.href='/documents/'+document.id+'?share=1'}},
                 ...(onMove
                   ? [
                       {
