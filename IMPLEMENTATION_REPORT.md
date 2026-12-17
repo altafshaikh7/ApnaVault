@@ -98,3 +98,9 @@ The initial branch was main with no user changes. The workspace denied creating 
 - Added `server/src/services/activity.ts`
 - Added `server/src/services/checklist.ts`
 - Added `server/src/services/migration.ts`
+
+## 2.1 continuation
+
+Work continued on main at e1ebadb. The upload path now checks owner-only signatures, serializes conflicting uploads, reuses version history, and protects retries with request keys. The client adds duplicate review, a bounded multi-file queue, local quadrilateral detection, projective correction, filters, JPEG and multi-page PDF export, and optional device OCR suggestions. The checklist uses the same queue with explicit linking.
+
+See [ADVANCED_FEATURES_REPORT.md](ADVANCED_FEATURES_REPORT.md) for the implementation inventory, algorithms, safety boundaries, verification results and release blockers. Local automated coverage does not establish browser or production readiness. Earlier release gates remain in force.
