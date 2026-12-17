@@ -8,5 +8,4 @@ remindersRouter.use(requireAuth);
 
 remindersRouter.get('/', ReminderController.list);
 remindersRouter.post('/', ReminderController.create);
-remindersRouter.post('/check', ReminderController.triggerCheck);
 remindersRouter.patch('/:id/dismiss', ReminderController.dismiss);
