@@ -3,6 +3,7 @@ import mongoose, { Schema, Document as MongooseDocument, Types } from 'mongoose'
 export type NotificationType = 'reminder' | 'workspace_invite' | 'security' | 'document_shared';
 
 export interface INotification extends MongooseDocument {
+  deliveryKey?:string;
   userId: Types.ObjectId;
   type: NotificationType;
   title: string;
@@ -17,6 +18,7 @@ export interface INotification extends MongooseDocument {
 
 const notificationSchema = new Schema<INotification>(
   {
+    deliveryKey:{type:String,unique:true,sparse:true},
     userId: {
       type: Schema.Types.ObjectId,
       ref: 'User',
