@@ -1,3 +1,5 @@
+import { WorkspaceMember } from '../models/WorkspaceMember.js';
+import { Workspace } from '../models/Workspace.js';
 import type { Request, Response, NextFunction } from 'express';
 import { AuthService } from '../services/authService.js';
 import { env } from '../config/env.js';
@@ -97,7 +99,15 @@ export function requireAuth(req: Request, _res: Response, next: NextFunction): v
  * Role-based authorization middleware factory for workspaces.
  */
 export function requireWorkspaceRole(allowedRoles: string[]) {
-  return (_req: Request, _res: Response, next: NextFunction): void => {
-    next(new AppError(`Forbidden. Required role: ${allowedRoles.join(', ')}`, 403, undefined, true));
+  return async (req: Request, _res: Response, next: NextFunction) => {
+    try {
+      const workspaceId = req.params.workspaceId;
+      if (!req.user || typeof workspaceId !== 'string' || !/^[a-f\d]{24}$/i.test(workspaceId)
+        || !await WorkspaceMember.exists({ workspaceId, userId:req.user._id, role:{$in:allowedRoles} })
+        || !await Workspace.exists({_id:workspaceId,isArchived:false})) {
+        throw new AppError('Workspace access denied',403);
+      }
+      next();
+    } catch(error) { next(error); }
   };
 }
