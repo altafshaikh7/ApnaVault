@@ -39,7 +39,7 @@ export interface ListDocumentsParams {
   isArchived?: boolean;
 }
 
-export async function listDocuments(params?: ListDocumentsParams): Promise<DocumentItem[]> {
+export async function listDocuments(params?: ListDocumentsParams,signal?:AbortSignal): Promise<DocumentItem[]> {
   const queryParams: Record<string, string | boolean | undefined> = {};
   if (params?.search) queryParams.search = params.search;
   if (params?.category && params.category !== 'all') queryParams.category = params.category;
@@ -48,7 +48,7 @@ export async function listDocuments(params?: ListDocumentsParams): Promise<Docum
   if (params?.isArchived !== undefined) queryParams.isArchived = params.isArchived;
 
   const response = await apiClient.get<ApiResponse<DocumentsResponse>>('/documents', {
-    params: queryParams,
+    params: queryParams,signal,
   });
   return response.data.documents;
 }
