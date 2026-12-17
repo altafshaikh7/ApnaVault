@@ -96,3 +96,13 @@ git status --short
 - [ ] Repeat the approved migration sequence on the confirmed production target under separate authorization. Never run both generations. Verify counts before starting the new API because it starts workers automatically.
 - [ ] Publish the matching frontend and API as in README. Check readiness, authentication and cookies through the public origin. Use an authorized synthetic account to check service health. Monitor job failures, quota discrepancies, access denials and mail bounces. Reopen writes after validation.
 - [ ] If checks fail, stop new traffic and workers. Preserve new data, restore the matched pair to an isolated target and verify before redirecting. Never restart v1 workers against upgraded data.
+
+## 7. Additional 2.1 gates — HOLD
+
+- [ ] Reproduce a clean lockfile install on the target API platform. Confirm sharp and its platform-specific native dependencies load and test representative memory limits. This Windows environment denied a clean workspace symlink.
+- [ ] Verify the read-only MongoDB topology and private bucket probes, then rehearse a controlled write and recovery with isolated test objects. Validate Resend and delivery to a controlled recipient with authorization.
+- [ ] Obtain evidence of a paired database and bucket restore, reconciled counts and hashes, and shutdown and drainage of old deletion workers. Keep the 30-day policy and earlier gates intact.
+- [ ] Rehearse migration and fingerprint backfill on an isolated clone. Verify the owner request key unique index, signature indexes and repeat-run counts.
+- [ ] Run npm.cmd run test:browser with a working Chromium installation. Check 1366, 768 and 375 pixel layouts and manual capture, rotation, torch, deny permission, retry, offline handling, duplicate resolution, versioning, alerts, sharing and checklist links on real devices.
+- [ ] Confirm HTTPS camera access, SPA deep links, worker and blob policy, client API origin, credentialed requests and upload body limits. Test production host timeouts, rate limits, peak image memory and a quota race.
+- [ ] Record explicit approval for release. No commit, push or deployment was authorized in this continuation.
