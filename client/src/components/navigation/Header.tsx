@@ -17,7 +17,6 @@ export const Header: React.FC<HeaderProps> = ({ onOpenMobileMenu }) => {
 
   const fetchUnread = useCallback(() => {
     if (!auth?.isAuthenticated) {
-      setUnreadCount(0);
       return;
     }
 
