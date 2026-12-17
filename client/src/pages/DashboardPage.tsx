@@ -1,3 +1,4 @@
+import { Activity } from './VaultPages.js';
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
@@ -24,15 +25,15 @@ import type { DocumentStats } from '../types/document.js';
 import { ApiException } from '../types/api.js';
 
 export const DashboardPage: React.FC = () => {
+  const [now]=useState(Date.now);
   const [stats, setStats] = useState<DocumentStats | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   const loadStats = () => {
-    setIsLoading(true);
-    setError(null);
     getDocumentStats()
       .then((data) => {
+        setError(null);
         setStats(data);
         setIsLoading(false);
       })
@@ -55,7 +56,6 @@ export const DashboardPage: React.FC = () => {
   const getDaysRemaining = (expiryDate?: string): { text: string; isUrgent: boolean } => {
     if (!expiryDate) return { text: 'No date', isUrgent: false };
     const expiry = new Date(expiryDate).getTime();
-    const now = Date.now();
     const diff = Math.ceil((expiry - now) / (1000 * 60 * 60 * 24));
     if (diff < 0) return { text: `Expired ${Math.abs(diff)}d ago`, isUrgent: true };
     if (diff === 0) return { text: 'Expires today', isUrgent: true };
@@ -63,7 +63,7 @@ export const DashboardPage: React.FC = () => {
   };
 
   const storageUsedMB = stats ? (stats.storageUsedBytes / (1024 * 1024)).toFixed(1) : '0';
-  const storageQuotaMB = stats ? (stats.storageQuotaBytes / (1024 * 1024)).toFixed(0) : '1024';
+  const storageQuotaMB = stats ? (stats.storageQuotaBytes / (1024 * 1024)).toFixed(0) : '—';
   const storagePercent = stats && stats.storageQuotaBytes > 0
     ? Math.min(100, Math.round((stats.storageUsedBytes / stats.storageQuotaBytes) * 100))
     : 0;
@@ -100,7 +100,7 @@ export const DashboardPage: React.FC = () => {
       </div>
 
       {error ? (
-        <ErrorState message={error} onRetry={loadStats} />
+        <ErrorState message={error} onRetry={()=>{setIsLoading(true);loadStats()}} />
       ) : (
         <>
           {/* Metrics Grid */}
@@ -131,6 +131,7 @@ export const DashboardPage: React.FC = () => {
               </div>
               <div className="text-2xl font-bold text-slate-900">
                 {isLoading ? '...' : (stats?.expiringSoon ?? 0)}
+                {stats&&<span className="ml-2 text-xs font-normal text-red-700">{stats.expired} expired</span>}
               </div>
               <p className="text-[11px] text-slate-400 mt-1">Next 30 days</p>
             </Card>
@@ -160,7 +161,7 @@ export const DashboardPage: React.FC = () => {
                 </div>
               </div>
               <div className="text-2xl font-bold text-slate-900">
-                {isLoading ? '...' : (stats?.familyMembersCount ?? 1)}
+                {isLoading ? '...' : (stats?.familyMembersCount ?? 0)}
               </div>
               <p className="text-[11px] text-slate-400 mt-1">Workspace members</p>
             </Card>
@@ -303,11 +304,12 @@ export const DashboardPage: React.FC = () => {
                   />
                 </div>
                 <p className="text-[11px] text-slate-400">
-                  {storageUsedMB} MB used of {storageQuotaMB} MB encrypted storage
+                  {storageUsedMB} MB used of {storageQuotaMB} MB private storage
                 </p>
               </Card>
             </div>
           </div>
+          <Activity compact/>
         </>
       )}
     </div>
