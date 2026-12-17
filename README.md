@@ -1,497 +1,196 @@
-# ApnaVault
+# ApnaVault 2.0
 
-<div align="center">
+ApnaVault is a private document vault for individuals and families. Owners organize files, share selected documents with verified members and track renewals. A family membership alone gives no access to personal files.
 
-<img src="https://readme-typing-svg.demolab.com?font=Inter&weight=700&size=36&duration=3000&pause=1000&color=6366F1&center=true&vCenter=true&width=650&lines=ApnaVault;Your+Family.+Your+Documents.;One+Safe+Place." alt="ApnaVault — Your Family. Every Important Document. One Safe Place." />
+**Release status**
 
-### Your Family. Every Important Document. One Safe Place.
+Local release candidate. Production rollout is on hold until the [deployment checklist](DEPLOYMENT_CHECKLIST.md) is complete. See [test evidence](TEST_REPORT.md), [migration and recovery](MIGRATION_GUIDE.md), [API reference](API.md) and [progress](PROGRESS.md).
 
-A secure family document management platform built to help Indian households organize, access, track, and share their important records.
+## Using the vault
 
-<br/>
+1. Register, verify your address and sign in. Use Settings to change your profile, time zone, password and notification preferences. Review quota and revoke individual, other or all sessions.
+2. Use Dashboard for a summary. Upload one PDF, PNG or JPEG up to 10 MiB. Add a title, category, optional folder, tags, description, issue date and expiry date. Find it in Documents or Search. Preview, download, move, archive or edit it from its detail page.
+3. In Family, invite another account by email. The recipient accepts the in-app invitation. The workspace owner can manage roles and membership. Select the verified member from Share on a specific file.
+4. Use Shared for incoming and outgoing grants. Check Activity after changes. Add checklist profiles for relatives, connect accessible documents and review missing or expiring items.
+5. Set renewal intervals in Settings. Review Reminders and Notifications, dismiss individual reminders, mark messages read or clear them. Upload a replacement when renewing a document.
+6. Delete moves a document to the owner's bin. Restore it before its deadline. Only choose permanent deletion when you intend to remove the file and its history irreversibly.
 
-<a href="https://apna-vault-pprl.vercel.app">
-  <img src="https://img.shields.io/badge/Live%20Application-Visit%20ApnaVault-6366F1?style=for-the-badge&logo=vercel&logoColor=white" alt="Visit ApnaVault"/>
-</a>
-<a href="https://apnavault.onrender.com/api/v1/health">
-  <img src="https://img.shields.io/badge/API-Health%20Check-16A34A?style=for-the-badge&logo=render&logoColor=white" alt="API Health Check"/>
-</a>
-
-<br/><br/>
-
-<img src="https://img.shields.io/badge/React-19-61DAFB?style=flat-square&logo=react&logoColor=black" alt="React 19"/>
-<img src="https://img.shields.io/badge/TypeScript-3178C6?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript"/>
-<img src="https://img.shields.io/badge/Node.js-339933?style=flat-square&logo=nodedotjs&logoColor=white" alt="Node.js"/>
-<img src="https://img.shields.io/badge/Express-000000?style=flat-square&logo=express&logoColor=white" alt="Express"/>
-<img src="https://img.shields.io/badge/MongoDB-47A248?style=flat-square&logo=mongodb&logoColor=white" alt="MongoDB"/>
-<img src="https://img.shields.io/badge/Supabase-3ECF8E?style=flat-square&logo=supabase&logoColor=white" alt="Supabase"/>
-
-<br/>
-
-[Features](#-features) · [Technology Stack](#-technology-stack) · [Architecture](#-system-architecture) · [Getting Started](#-getting-started) · [Deployment](#-deployment)
-
-</div>
-
----
-
-## About ApnaVault
-
-ApnaVault is a family document management platform designed to bring essential household records into one organized digital space.
-
-From identity cards and financial records to property papers and medical documents, ApnaVault aims to simplify the way families manage their important information.
-
-**Our vision:** Make family document management simpler, more organized, and secure by design.
-
-## ✨ Features
-
-<table>
-<tr>
-<td width="50%" valign="top">
-
-### 🔐 Authentication & Security
-
-- User registration and login
-- Session-based authentication
-- Protected application routes
-- CSRF protection
-- Secure cookie configuration
-- Server-side request validation
-
-</td>
-<td width="50%" valign="top">
-
-### 📁 Document Management
-
-- Document upload and download
-- Document metadata management
-- Folder-based organization
-- Document deletion
-- Per-user storage quota enforcement
-- Private cloud storage integration
-
-</td>
-</tr>
-<tr>
-<td width="50%" valign="top">
-
-### 👨‍👩‍👧‍👦 Family Collaboration
-
-- Family invitation workflows
-- Invitation status management
-- Shared-resource access workflows
-- Permission-aware backend operations
-
-</td>
-<td width="50%" valign="top">
-
-### 🔔 Reminders & Dashboard
-
-- Document-related reminders
-- Notification workflows
-- Dashboard and account management
-- Profile and settings functionality
-
-</td>
-</tr>
-</table>
-
-> Feature availability depends on the implemented workflow and its configuration. Authentication, storage, invitations, reminders, and notifications should be verified end-to-end before being considered production-ready.
-
-## 🧰 Technology Stack
-
-<div align="center">
-
-### Frontend
-
-<a href="https://react.dev/"><img src="https://skillicons.dev/icons?i=react" width="55" alt="React"/></a>
-<a href="https://vite.dev/"><img src="https://skillicons.dev/icons?i=vite" width="55" alt="Vite"/></a>
-<a href="https://www.typescriptlang.org/"><img src="https://skillicons.dev/icons?i=ts" width="55" alt="TypeScript"/></a>
-<a href="https://developer.mozilla.org/en-US/docs/Web/CSS"><img src="https://skillicons.dev/icons?i=css" width="55" alt="CSS"/></a>
-
-<br/>
-React 19 · Vite · TypeScript · React Router · CSS
-
-### Backend
-
-<a href="https://nodejs.org/"><img src="https://skillicons.dev/icons?i=nodejs" width="55" alt="Node.js"/></a>
-<a href="https://expressjs.com/"><img src="https://skillicons.dev/icons?i=express" width="55" alt="Express"/></a>
-<a href="https://www.typescriptlang.org/"><img src="https://skillicons.dev/icons?i=ts" width="55" alt="TypeScript"/></a>
-
-<br/>
-Node.js · Express 4 · TypeScript · REST API
-
-### Database & Storage
-
-<a href="https://www.mongodb.com/"><img src="https://skillicons.dev/icons?i=mongodb" width="55" alt="MongoDB"/></a>
-<a href="https://supabase.com/"><img src="https://skillicons.dev/icons?i=supabase" width="55" alt="Supabase"/></a>
-
-<br/>
-MongoDB Atlas · Mongoose · Supabase Storage
-
-### Security & Validation
-
-<a href="https://zod.dev/"><img src="https://img.shields.io/badge/Zod-3E67B1?style=for-the-badge&logo=zod&logoColor=white" height="28" alt="Zod"/></a>
-<a href="https://helmetjs.github.io/"><img src="https://img.shields.io/badge/Helmet-000000?style=for-the-badge&logo=helmet&logoColor=white" height="28" alt="Helmet"/></a>
-
-<br/>
-Zod · Helmet · CORS · Session Authentication · CSRF Protection
-
-### Deployment & Development
-
-<a href="https://vercel.com/"><img src="https://skillicons.dev/icons?i=vercel" width="55" alt="Vercel"/></a>
-<a href="https://render.com/"><img src="https://skillicons.dev/icons?i=git" width="55" alt="Git"/></a>
-<a href="https://github.com/"><img src="https://skillicons.dev/icons?i=github" width="55" alt="GitHub"/></a>
-<a href="https://www.npmjs.com/"><img src="https://skillicons.dev/icons?i=npm" width="55" alt="npm"/></a>
-
-<br/>
-Vercel · Render · Git · GitHub · npm Workspaces
-
-</div>
-
-## 🏗️ System Architecture
-
-ApnaVault uses a monorepo architecture with separate frontend and backend workspaces.
-
-```mermaid
-flowchart TB
-    U(["User / Browser"])
-
-    subgraph FRONTEND["Frontend — Vercel"]
-        UI["React 19 + TypeScript"]
-        ROUTER["React Router"]
-    end
-
-    subgraph BACKEND["Backend — Render"]
-        API["Express REST API"]
-        SEC["Security Middleware"]
-        CTRL["Controllers & Services"]
-    end
-
-    DB[("MongoDB Atlas")]
-    STORAGE[("Supabase Storage<br/>Private Bucket")]
-
-    U --> UI
-    UI --> ROUTER
-    ROUTER -->|"HTTPS + Credentials"| API
-    API --> SEC
-    SEC --> CTRL
-    CTRL -->|"Application Data"| DB
-    CTRL -->|"Document Operations"| STORAGE
-```
-
-### Architecture responsibilities
-
-| Component | Responsibility |
+|2.0 feature|Behaviour and limits|
 |---|---|
-| React frontend | User interface, navigation, and client-side state |
-| Express API | Business logic, request handling, and API responses |
-| Authentication middleware | Session validation and protected operations |
-| MongoDB Atlas | Application records and document metadata |
-| Supabase Storage | Document binary storage |
-| Vercel | Frontend hosting |
-| Render | Backend hosting |
+|Document sharing|View allows reading, preview and download including history. Edit also allows metadata changes and replacement uploads. The owner manages grants, archive, history restoration and deletion. Revocation or membership removal stops new access. Rejoining requires a new grant.|
+|Recycle bin|Recovery lasts 30 x 24 hours. File bytes still count against quota. Binning hides shared access and suspends schedules. Restore returns to the root if the folder is gone. An owner can explicitly purge early.|
+|Version history|The initial upload is version 1. Replacements append numbered entries with uploader and optional notes. Restoring appends a reference to the chosen content. Quota tracks distinct stored objects.|
+|Smart alerts|Default notices are 90, 60, 30, 15, 7 and 0 days before expiry at 09:00 local time. In-app alerts default on. Email requires opt-in, verification and Resend. Custom intervals range from 0 to 365 days.|
+|Family activity|Filter by actor, document, action and date. Access checks restrict visible events and titles. The timeline is paginated, 20 events per page.|
+|Document checklist|Creator-managed profiles support relationships, templates, custom items, exclusions and links. Templates include identity, education, medical, financial, vehicle and property records. Removing a checklist item keeps its file.|
 
-## 🔄 Core Workflows
-
-### Authentication
+## Runtime architecture
 
 ```mermaid
-sequenceDiagram
-    actor User
-    participant UI as React Frontend
-    participant API as Express API
-    participant DB as MongoDB
-
-    User->>UI: Register or log in
-    UI->>API: Submit credentials
-    API->>API: Validate request and CSRF requirements
-    API->>DB: Verify or create account
-    DB-->>API: Account result
-    API-->>UI: Response and session cookie
-    UI->>API: Request protected resource
-    API->>API: Validate session and authorization
-    API-->>UI: Authorized response
+flowchart TD
+    UI["React SPA"] --> HTTP["API client with cookies and CSRF"]
+    HTTP --> API["Express /api/v1"]
+    API --> Guards["Origin, session and permission checks"]
+    Guards --> Services["Vault services"]
+    Services --> DB["MongoDB replica set"]
+    Services --> Storage["Private Supabase Storage"]
+    Storage --> Signed["Time-limited file URL"]
+    Timer["Minute timer or scheduled command"] --> Jobs["Expiry and retention workers"]
+    Jobs --> DB
+    Jobs --> Storage
+    Jobs --> Mail["Resend"]
 ```
 
-### Document lifecycle
+|Layer|Implementation|
+|---|---|
+|Client|React 19, React Router 7, TypeScript 6, Vite 8, Tailwind CSS 4, Lucide, Fetch|
+|Server|Node.js 24, npm workspaces, Express 4, TypeScript 5, Zod, Multer, bcrypt, Helmet, CORS, cookie-parser and rate limits|
+|Persistence|Mongoose 8 with MongoDB transactions, Supabase JS 2 for private object storage, Resend 6 for email|
+|Checks|Vitest, Supertest, mongodb-memory-server, React server rendering, Oxlint and isolated HTTP/browser runners|
 
-1. User selects a document.
-2. The frontend submits the request to the backend.
-3. The backend validates the session, request, file, and quota.
-4. The server performs the storage operation.
-5. Document metadata is persisted in MongoDB.
-6. The frontend displays the operation result.
+The client lives in `client/src`. Pages call services through the API client. In `server/src`, routes and controllers validate requests and delegate to services and models. Scripts provide migration, scheduled jobs and service probes. Root `tests/` contains disposable integration scenarios.
 
-Downloads and deletions must also verify access on the backend. Storage paths and document IDs must not independently grant access.
+## Application workflow
 
-## 📂 Project Structure
-
-```text
-ApnaVault/
-├── client/
-│   ├── src/
-│   │   ├── components/
-│   │   ├── context/
-│   │   ├── routes/
-│   │   ├── App.tsx
-│   │   └── main.tsx
-│   ├── index.html
-│   ├── vercel.json
-│   ├── package.json
-│   └── vite.config.ts
-│
-├── server/
-│   ├── src/
-│   │   ├── config/
-│   │   ├── controllers/
-│   │   ├── middleware/
-│   │   ├── models/
-│   │   ├── routes/
-│   │   ├── services/
-│   │   ├── tests/
-│   │   ├── utils/
-│   │   ├── app.ts
-│   │   └── index.ts
-│   ├── package.json
-│   └── tsconfig.json
-│
-├── .env.example
-├── package.json
-└── README.md
+```mermaid
+flowchart TD
+    Login["Sign in and establish session"] --> Upload["Validate file and reserve quota"]
+    Upload --> Save["Upload private object and save version 1"]
+    Save --> Active["Active document"]
+    Active --> Grant["Grant view or edit"]
+    Grant --> Check{"Valid membership and grant?"}
+    Check -->|No| Deny["Deny access"]
+    Check -->|Yes| Read["Authorize requested action"]
+    Read -->|Editor replaces| Version["Append version"]
+    Version --> Active
+    Active --> Alert["Schedule expiry and update checklist"]
+    Active --> Bin["Owner moves file to bin"]
+    Bin -->|Before deadline| Restore["Restore and reschedule"]
+    Restore --> Active
+    Bin -->|Due or explicit owner purge| Purge["Remove objects and settle quota"]
 ```
 
-*This is a representative structure; consult the repository for the complete current file inventory.*
+The API checks authorization before issuing a new signed URL. A URL already issued can work until expiry. Current previews last 120 seconds and downloads last 60 seconds. Historical file links last 60 seconds. Never log links, cookies, raw tokens or document contents.
 
-## 🚀 Getting Started
+## Database architecture
 
-### Prerequisites
-
-- Node.js 20+
-- npm 10+
-- MongoDB Atlas or a suitable local replica set
-- Supabase project with a private document bucket
-- Git
-
-### 1. Clone the repository
-
-```bash
-git clone https://github.com/altafshaikh7/ApnaVault.git
-cd ApnaVault
+```mermaid
+flowchart TD
+    U["User"] --> S["Sessions"]
+    U --> M["WorkspaceMember"]
+    W["Workspace"] --> M
+    W --> I["Invitations"]
+    M --> P["DocumentPermission bound to both memberships"]
+    U --> F["Owner folders"]
+    F --> D["Document and embedded versions"]
+    U --> D
+    D --> P
+    D --> R["Reminder per expiry and interval"]
+    R --> N["Notification by delivery key"]
+    D --> A["AuditLog events"]
+    D --> O["Private storage keys"]
+    W --> C["FamilyProfile and embedded checklist"]
+    C -->|Optional item link| D
 ```
 
-### 2. Install dependencies
+MongoDB holds identities, sessions, ownership, metadata and schedules. Supabase holds file bytes. There is no Supabase Postgres schema in this application. A replica set is required for transactional paths. Object storage and MongoDB have separate failure modes. Pending uploads reserve quota. Cleanup checks current and historic references before removing abandoned objects. A failed permanent deletion stays hidden for retry.
 
-```bash
-npm install
-```
+An active personal file has `isPersonal=true` and `isDeleted=false`. A recoverable row uses `binScope=personal`, `isPersonal=false` and `isDeleted=true`. Ownership stays with the same user. The worker rechecks the deletion time and purge deadline when claiming the row. Explicit owner purge requests can be retried separately. **Drain old workers before upgrading.** See the migration guide for legacy markers, grants and indexes.
 
-### 3. Configure the backend
+## Installation
 
-Copy the environment template.
-
-**Windows PowerShell:**
+Use Node.js 24 and npm 11, a dedicated MongoDB replica set, and a private Supabase test bucket. The test suite needs a working MongoDB binary cache or permission to download the binary. Run PowerShell commands from the repository root. For a new checkout only, clone [ApnaVault](https://github.com/altafshaikh7/ApnaVault).
 
 ```powershell
-Copy-Item server/.env.example server/.env
+Set-Location E:\ApnaVault
+npm.cmd ci
+if (!(Test-Path server/.env)) { Copy-Item server/.env.example server/.env }
+if (!(Test-Path client/.env)) { Copy-Item client/.env.example client/.env }
 ```
 
-Configure `server/.env` with the required database, session, and storage values. Never commit this file.
+Configure an isolated development database before starting the API. Startup activates deletion and reminder timers. For an existing database complete the migration procedure first. For synthetic tests without provider credentials use the test commands below.
 
-### 4. Configure the frontend
+## Configuration
 
-For local development, set the API base URL in the client environment configuration if required:
+Keep secrets in server environment variables or a secret manager. Only public build settings belong in Vite. Do not copy production data or keys into tests.
 
-```dotenv
-VITE_API_URL=http://localhost:5000/api/v1
-```
-
-### 5. Start the application
-
-Run both applications:
-
-```bash
-npm run dev
-```
-
-Or start them separately:
-
-```bash
-npm run dev:server
-npm run dev:client
-```
-
-| Service | Local URL |
+|Location and keys|Configuration|
 |---|---|
-| Frontend | `http://localhost:5173` |
-| Backend | `http://localhost:5000` |
-| API health | `http://localhost:5000/api/v1/health` |
+|client/.env · VITE_API_URL|Full API base including /api/v1. Development default http://localhost:5000/api/v1. Rebuild after changing it.|
+|server/.env · NODE_ENV, PORT|development, test or production. API default 5000.|
+|CLIENT_URL, FRONTEND_URL|Browser origin and email link base respectively. Use http://localhost:5173 for both locally. Set explicit HTTPS URLs in production.|
+|MONGODB_URI|Explicit replica set URI including database name. Ensure network access and collection/index privileges for the migration account.|
+|SESSION_SECRET, SESSION_COOKIE_NAME, SESSION_EXPIRES_IN_DAYS|Unique random secret of at least 32 characters. Default cookie apnavault_session, seven days.|
+|VERIFICATION_TOKEN_EXPIRES_HOURS, PASSWORD_RESET_TOKEN_EXPIRES_MINUTES|Defaults 24 hours and 60 minutes.|
+|RATE_LIMIT_WINDOW_MS, RATE_LIMIT_MAX_REQUESTS, AUTH_RATE_LIMIT_MAX, RESET_RATE_LIMIT_MAX|Defaults 900000 ms, 1000 general, 15 auth and 5 reset/verification attempts.|
+|SUPABASE_URL, SUPABASE_BUCKET_NAME|Project URL and private bucket. Default bucket apnavault-documents. Deny direct anonymous reads and writes.|
+|SUPABASE_SERVICE_ROLE_KEY, SUPABASE_STORAGE_AUTHORIZATION_JWT|Use a server-only service_role JWT. For an sb_secret_ key the current adapter also requires a service_role JWT in the second variable. Never use a signing secret or publishable key.|
+|APP_STORAGE_QUOTA_BYTES|Default 996147200 bytes (950 MiB) for new users. Existing account quotas are stored individually.|
+|EMAIL_PROVIDER, EMAIL_FROM, RESEND_API_KEY|Use none in isolated tests. For sending, use resend, a verified sender and a valid server key. SMTP delivery is not implemented.|
+|VAULT_TEST_RECIPIENT|Optional controlled inbox for the explicit provider test only.|
 
-## ⚙️ Environment Variables
-
-| Variable | Purpose |
-|---|---|
-| `NODE_ENV` | Runtime environment |
-| `PORT` | Backend port; defaults to `5000` |
-| `CLIENT_URL` | Allowed frontend origin |
-| `FRONTEND_URL` | Frontend origin used by the backend |
-| `SESSION_SECRET` | Session signing secret |
-| `MONGODB_URI` | MongoDB connection string |
-| `SUPABASE_URL` | Supabase project URL |
-| `SUPABASE_SERVICE_ROLE_KEY` | Server-side Supabase credential |
-| `SUPABASE_STORAGE_AUTHORIZATION_JWT` | Existing legacy service-role JWT when required |
-| `SUPABASE_BUCKET_NAME` | Private storage bucket name |
-| `APP_STORAGE_QUOTA_BYTES` | Per-user storage quota; defaults to `996147200` |
-| `VITE_API_URL` | Frontend API base URL |
-
-Production requires explicit environment configuration, a unique session secret of at least 32 characters, HTTPS frontend origins, and server-only storage credentials.
-
-**Never expose service-role credentials or session secrets in frontend variables.**
-
-## 🛡️ Security Principles
-
-- Session-based authentication for protected operations.
-- CSRF protection for applicable browser requests.
-- Secure production cookie settings.
-- Explicit CORS origin configuration.
-- Helmet security headers.
-- Server-side request and environment validation.
-- Private Supabase document bucket.
-- Backend authorization for document and shared-resource access.
-- Centralized operational error handling.
-- No production secrets in Git.
-
-The production frontend and backend use different hostnames. Cross-site cookies may be blocked by some browser privacy settings; a same-site custom-domain configuration is a more reliable long-term option.
-
-## ☁️ Deployment
-
-<div align="center">
-
-<a href="https://vercel.com/">
-<img src="https://img.shields.io/badge/Frontend-Vercel-000000?style=for-the-badge&logo=vercel&logoColor=white" alt="Frontend on Vercel"/>
-</a>
-
-<a href="https://render.com/">
-<img src="https://img.shields.io/badge/Backend-Render-46E3B7?style=for-the-badge&logo=render&logoColor=black" alt="Backend on Render"/>
-</a>
-
-<a href="https://www.mongodb.com/atlas">
-<img src="https://img.shields.io/badge/Database-MongoDB%20Atlas-47A248?style=for-the-badge&logo=mongodb&logoColor=white" alt="MongoDB Atlas"/>
-</a>
-
-<a href="https://supabase.com/">
-<img src="https://img.shields.io/badge/Storage-Supabase-3ECF8E?style=for-the-badge&logo=supabase&logoColor=white" alt="Supabase Storage"/>
-</a>
-
-</div>
-
-### Production URLs
-
-| Service | URL |
-|---|---|
-| Web application | https://apna-vault-pprl.vercel.app |
-| Backend API | https://apnavault.onrender.com |
-| Health endpoint | https://apnavault.onrender.com/api/v1/health |
-
-### Vercel frontend
-
-- Set the project root directory to `client`.
-- Use the Vite build configuration.
-- Set the output directory to `dist`.
-- Configure `VITE_API_URL` to the production API base URL.
-- Ensure `client/vercel.json` supports client-side route refreshes.
-
-### Render backend
-
-Build command:
-
-```bash
-npm install --include=dev && npm run build --workspace=server
+```powershell
+npm.cmd run dev
+# From another terminal
+Invoke-RestMethod http://localhost:5000/api/v1/health/readiness
 ```
 
-Start command:
+Open http://localhost:5173. Keep client and API hostnames consistent. Use `npm run dev:client` or `npm run dev:server` to isolate startup problems. An explicit database connection failure stops API startup. Check the URI, DNS and allowlist before debugging the browser.
 
-```bash
-npm run start --workspace=server
-```
+## HTTP API
 
-Health check path:
+Use /api/v1 as the prefix. Send JSON unless uploading multipart form data. Fetch GET /auth/csrf-token with credentials, keep the returned csrfToken and send X-CSRF-Token with the matching cookie on mutations. Refresh the token after authentication changes. The HttpOnly session cookie uses Secure and SameSite=None in production and Lax in development. Configure the exact allowed client origin. Prefer same-site hosting where third-party cookie restrictions apply.
 
-```text
-/api/v1/health
-```
-
-Configure `NODE_ENV=production` and all required backend environment variables in the Render dashboard.
-
-## 🧪 Available Scripts
-
-| Command | Description |
+|Route group|Operations relative to /api/v1|
 |---|---|
-| `npm run dev` | Start client and server |
-| `npm run dev:client` | Start frontend only |
-| `npm run dev:server` | Start backend only |
-| `npm run build` | Build both workspaces |
-| `npm run build:client` | Build frontend |
-| `npm run build:server` | Build backend |
-| `npm run type-check` | Type-check workspaces |
-| `npm run type-check:client` | Type-check frontend |
-| `npm run type-check:server` | Type-check backend |
-| `npm run test:integration:supabase` | Run configured live Storage smoke test |
+|Availability|GET /health and /health/readiness|
+|Identity|POST /auth/register with name, email, password. POST /auth/login with email and password. GET or PUT /auth/me. POST /auth/logout.|
+|Recovery|POST /auth/verify-email with token, /auth/resend-verification or /auth/forgot-password with email, /auth/reset-password with token and password.|
+|Files|GET /documents or /documents/stats. POST /documents with file, title, category and optional metadata. GET or DELETE /documents/:id. GET /documents/:id/preview or /download under the same document. PATCH /documents/:id/move with folderId or null.|
+|Folders|GET or POST /folders. PATCH or DELETE /folders/:id. Creation takes name and optional parentId.|
+|Family|GET /invitations/mine, /invitations/sent and /invitations/workspace. POST /invitations with email and role. PATCH /invitations/:invitationId/respond with action accept or decline. DELETE /invitations/:invitationId or /invitations/workspace/members/:memberId.|
+|Inbox|GET /notifications and /notifications/unread-count. POST /notifications/read-all. PATCH /notifications/:id/read. DELETE /notifications/:id.|
+|Renewals|GET or POST /reminders. Supply documentId and optional daysBefore and notes. PATCH /reminders/:id/dismiss.|
+|Account|GET /vault/account, DELETE /vault/sessions/:id, PUT /vault/password or /vault/preferences, PATCH /vault/family/:workspaceId.|
+|Sharing|GET /vault/shared. GET or PUT /vault/share/:id. PATCH /vault/metadata/:id.|
+|Recovery and versions|GET /vault/bin. POST /vault/bin/:id. GET or POST /vault/versions/:id. POST /vault/versions/:id/:number.|
+|Tracking|GET /vault/activity and GET or POST /vault/checklist.|
 
-Run scripts from the repository root. Check `package.json` for the authoritative list of available scripts.
+For example, the owner can issue a PUT to /api/v1/vault/share/:id with the following body after selecting an eligible member from GET on the same path.
 
-## ✅ Production Verification Checklist
+```json
+{
+  "recipient": "000000000000000000000001",
+  "workspaceId": "000000000000000000000002",
+  "permission": "view"
+}
+```
 
-- [ ] Frontend and backend builds pass.
-- [ ] Health endpoint reports a connected database.
-- [ ] Registration, login, and logout work.
-- [ ] Authentication persists correctly after refresh.
-- [ ] Protected routes load directly.
-- [ ] CSRF and CORS behave correctly.
-- [ ] Document upload, download, and deletion work with real storage.
-- [ ] Storage quota and access permissions are enforced.
-- [ ] Family invitations and sharing are tested.
-- [ ] Reminder and notification workflows are tested.
-- [ ] Production secrets remain server-side.
+Success responses generally carry success and data. Handle error.message and status codes 400 for validation, 401 for sign-in, 403 for denial, 404 for absent or concealed records, 409 for conflicts, 413 for file/quota limits, 429 for rate limiting and 503 for unavailable dependencies. See [field-level contracts and checklist actions](API.md).
 
-A successful deployment does not, by itself, establish that every application feature has passed production testing.
+## Testing
 
-## 🗺️ Roadmap
+Run from the root with development dependencies installed. The root test command covers the server only.
 
-- [ ] Complete end-to-end verification of document operations.
-- [ ] Strengthen regression tests for authentication and storage.
-- [ ] Verify family invitation and sharing permissions.
-- [ ] Verify reminder scheduling and notifications.
-- [ ] Improve operational monitoring and failure recovery.
-- [ ] Consider same-site custom domains for authentication reliability.
+```powershell
+npm.cmd run type-check
+npm.cmd run lint -w client
+npm.cmd test
+npm.cmd test -w client
+npm.cmd run build
+npm.cmd run test:staging
+npm.cmd run test:contracts
+npm.cmd run test:browser
+git diff --check
+```
 
-## 🤝 Contributing
+The staging runner starts an isolated replica set, compares snapshots around dry-run and applies twice. The contracts runner builds the frontend services and exercises HTTP against Express with a cookie jar. The browser runner uses a temporary Chrome profile and synthetic accounts. Both integration runners use disposable MongoDB, an in-memory storage adapter and no email. No separate server lint script exists. See [test results](TEST_REPORT.md) for executed coverage and [provider and browser steps](DEPLOYMENT_CHECKLIST.md) for live checks.
 
-Contributions and suggestions are welcome.
+## Deployment and operations
 
-1. Fork the repository.
-2. Create a focused feature branch.
-3. Implement and test your changes.
-4. Review the diff for unintended changes and secrets.
-5. Submit a pull request with a clear description.
-
-## 📄 License
-
-No license is specified here yet. Add a `LICENSE` file when the project's intended license is decided.
-
----
-
-<div align="center">
-
-### ApnaVault
-
-**Your Family. Every Important Document. One Safe Place.**
-
-Built to make family document management simpler and more organized.
-
-<br/>
-
-<a href="https://github.com/altafshaikh7/ApnaVault">
-<img src="https://img.shields.io/badge/Explore%20Repository-GitHub-181717?style=for-the-badge&logo=github&logoColor=white" alt="Explore ApnaVault on GitHub"/>
-</a>
-
-</div>
+1. Complete the staging, backup and cutover gates in [the checklist](DEPLOYMENT_CHECKLIST.md). Stop all earlier workers before applying [the migration](MIGRATION_GUIDE.md). Never apply on API startup.
+2. Install from the lockfile and run `npm run build` at the root. Publish `client/dist` to a static host such as Vercel with an SPA fallback to index.html. Set VITE_API_URL at build time. Route API requests separately.
+3. Configure server secrets on the API host, for example Render. Start `npm start -w server` from the root with NODE_ENV=production. Check HTTPS, readiness, credentialed CORS, cookies and deep links. Verify a controlled login, upload, share and restore before opening traffic.
+4. The running server polls every 60 seconds. The separate `npm run jobs -w server` command runs retention cleanup and reminder processing once and **can permanently remove due objects and send email**. Use it only on a checked target when the built-in timers are insufficient. Never expose a public trigger.
+5. Monitor failed uploads, pending quota reservations, locked purges, reminder backlog and rejected email. Jobs use a five-minute lease, up to six attempts and increasing retry delays. Stale reminders at least one day late are suspended. Review provider delivery events separately from API acceptance.
+6. On a failed cutover freeze writes and workers. Preserve intervening changes, validate the matching database and bucket backup in isolation and follow the recovery guide.
