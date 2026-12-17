@@ -10,7 +10,25 @@ export type DocumentCategory =
   | 'legal'
   | 'other';
 
+export interface Version {
+  number:number;
+  uploader:Types.ObjectId;
+  created:Date;
+  notes?:string;
+  storageKey:string;
+  originalFileName:string;
+  fileSize:number;
+  mimeType:string;
+  fileChecksum?:string;
+}
+
 export interface IDocument extends MongooseDocument {
+  versions:Version[];
+  binScope?: 'personal';
+  ownerPurgeRequestedAt?: Date;
+  purgeAt?:Date;
+  purging?:boolean;
+  deletedBy?:Types.ObjectId;
   title: string;
   category: DocumentCategory;
   description?: string;
@@ -37,6 +55,12 @@ export interface IDocument extends MongooseDocument {
 
 const documentSchema = new Schema<IDocument>(
   {
+    versions:[{_id:false,number:Number,uploader:Schema.Types.ObjectId,created:Date,notes:String,storageKey:String,originalFileName:String,fileSize:Number,mimeType:String,fileChecksum:String}],
+    binScope:{type:String,enum:['personal']},
+    ownerPurgeRequestedAt:Date,
+    purgeAt:Date,
+    purging:Boolean,
+    deletedBy:Schema.Types.ObjectId,
     title: {
       type: String,
       required: [true, 'Document title is required'],
@@ -151,6 +175,8 @@ const documentSchema = new Schema<IDocument>(
   }
 );
 
+documentSchema.index({isDeleted:1,purgeAt:1});
+documentSchema.index({isDeleted:1,purging:1});
 // Compound indexes for authorization and common search queries
 documentSchema.index({ ownerId: 1, isPersonal: 1, isDeleted: 1 });
 documentSchema.index({ workspaceId: 1, isPersonal: 1, isDeleted: 1 });
