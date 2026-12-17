@@ -8,6 +8,7 @@
     { "source": "/reset-password", "destination": "/index.html" },
     { "source": "/documents", "destination": "/index.html" },
     { "source": "/documents/:id", "destination": "/index.html" },
+    { "source": "/duplicates", "destination": "/index.html" },
     { "source": "/upload", "destination": "/index.html" },
     { "source": "/search", "destination": "/index.html" },
     { "source": "/family", "destination": "/index.html" },
