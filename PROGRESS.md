@@ -97,7 +97,34 @@ This supersedes earlier pending lists. Local work complete. Read [TEST_REPORT.md
 - Completed the 67-path review, deletion guard, migration compatibility changes, sign-out fix, provider safeguards, service probes, test harnesses, README, migration guide and release checklist.
 - Passed 155 server and 5 frontend render tests, both TypeScript checks, client lint, both production builds, isolated migration snapshots and repeat apply, and all six HTTP contract workflows. The corrected expiry email test passed. Storage and mail test doubles were used.
 - Blocked on loopback browser access and browser process exits, Atlas connectivity, Supabase private bucket check, Resend credentials and controlled inbox. No browser or provider pass. Remaining work includes the three viewport runs, live staging integrations, real clone migration and rollback, old worker shutdown confirmation and release approval.
-- Git branch creation and git add --dry-run failed with read-only metadata (.git/index.lock permission denied). Tracked git diff --check passed. No production changes, commit, push or deployment. Resume on a trusted writable checkout with access to staging. Never start the API or workers against production to run tests.
+- Git branch creation and git add --dry-run failed with read-only metadata (.git/index.lock permission denied). Tracked git diff --check passed. No production changes, commit, push or deployment at that checkpoint. Resume on a trusted writable checkout with access to staging. Never start the API or workers against production to run tests.
+
+## Verification recheck · 17 December 2026
+
+This supersedes the earlier pending browser and Git status. Work remained on `main`; the original 80 individual commits are unchanged. Remote `main` is `b1d6f26493e03de4a8e0b8a3547592b59af0d336`. Original release head was `2b688d1f21ccdeb5884c408d1b9a5a7987463486`. Four separate follow-up commits are complete:
+
+~~~
+153833d748c2d5161ed53563e193f6a64aa524d3 test: respect preserved destination after browser login
+35b4905a8a97b598f3a93d79bf78b70ba552e802 test: report browser failure context
+ff78dfa3fa7542a1c4ab8777a900372499cdab5d docs: record latest provider and browser verification
+0c494d07350325cd537a74304c3d5d517d98be50 docs: reconcile release summary with verification update
+~~~
+
+This checkpoint is the fifth follow-up one-file commit. After it is committed, `main` will be 85 commits ahead of `origin/main`. Do not amend or squash any commit.
+
+### Completed and verified
+
+- The browser failure was an incorrect test expectation, not an app/auth/permission failure. After logout from `/family`, React Router correctly returned the next user to `/family`; the test incorrectly required `Family Dashboard`. Failure diagnostics showed the signed-in recipient and pending invitation on that route, no browser console errors, and only expected unauthenticated `GET /auth/me` responses. The helper now checks authenticated navigation and the signed-in shell without removing workflow assertions. No screenshot was saved because route and DOM diagnostics isolated the text-only mismatch.
+- `npm.cmd run test:browser` passed all sharing, version, alert, activity, checklist, recycle-bin, recovery and revocation flows, with layout checks at 1366, 768 and 375 px and persisted-state assertions.
+- Backend tests passed 155/155; frontend tests passed 5/5. TypeScript checks, client lint, production builds, isolated migration rehearsal and HTTP contract workflows passed.
+- `git diff --check` passed. No production migration, document deletion, Supabase upload, email send or push was performed.
+
+### External blockers and diagnostic evidence
+
+- **MongoDB Atlas:** dotenv loads `server/.env`. The URI is SRV, database `apnavault`, with username/password fields. SRV DNS and TCP to the Atlas node succeed, but TLS fails on all three nodes with an internal-error alert. Mongoose also reports the Atlas IP access list as a common server-selection cause. Authentication and replica-set transaction topology remain unverified because TLS fails first. In Atlas **Security → Network Access → IP Access List**, add this machine's actual egress IP as `/32`; never use `0.0.0.0/0`. Permit outbound TLS/TCP 27017. If already allowed, investigate TLS inspection/network policy. Re-run `npm.cmd run verify:services -w server`.
+- **Supabase:** URL host resolution returns `ENOTFOUND`; the smoke test fails at private-bucket metadata lookup before upload. The configured API key parses as a secret key, and the storage JWT's role/project reference/expiry claims match the configured project, but live validity and bucket state cannot be checked offline. In the existing Supabase dashboard, confirm the project is active and Project URL matches `SUPABASE_URL`; confirm `apnavault-documents` exists and **Public bucket** remains disabled. Fix DNS/HTTPS 443 connectivity, then rerun service and storage integration checks.
+- **Resend:** Provider is set to `resend`, but the configured key is present and fails the required `re_...` format. No common placeholder marker was detected; whether it is revoked/outdated cannot be determined without a valid-key request. Sender is on `resend.dev`; no controlled test recipient is set. In Resend, create a current sending key, verify an owned sender domain and its DNS records, then set `RESEND_API_KEY`, `EMAIL_FROM` and `VAULT_TEST_RECIPIENT` in the server secret environment. Run `npm.cmd run verify:services -w server -- --send-test`; check provider event and inbox. Never put keys in chat/source.
+- Hosted staging migration, matched database/bucket backup restoration, old API/deletion worker shutdown, and deployed-app feature checks remain blocked on authorized staging/operations access. No push until these checks pass. Existing Vercel success statuses refer to the older remote `main` commit, not this local release.
 
 ## Release manifest
 
