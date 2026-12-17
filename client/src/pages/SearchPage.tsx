@@ -12,39 +12,42 @@ export const SearchPage: React.FC = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<DocumentCategory | 'all'>('all');
   const [documents, setDocuments] = useState<DocumentItem[]>([]);
-  const [isLoading, setIsLoading] = useState(false);
+  const [loaded,setLoaded]=useState('');
   const [error, setError] = useState<string | null>(null);
   const [previewDoc, setPreviewDoc] = useState<DocumentItem | null>(null);
 
   const debouncedSearch = useDebounce(searchTerm, 300);
 
   useEffect(() => {
+    const controller=new AbortController();
     let active = true;
-    setIsLoading(true);
-    setError(null);
+    const key=JSON.stringify([debouncedSearch,selectedCategory]);
 
     listDocuments({
       search: debouncedSearch.trim() || undefined,
       category: selectedCategory === 'all' ? undefined : selectedCategory,
-    })
+    },controller.signal)
       .then((docs) => {
         if (active) {
+          setError(null);
           setDocuments(docs);
-          setIsLoading(false);
+          setLoaded(key);
         }
       })
       .catch(() => {
         if (active) {
           setError('Failed to load search results.');
-          setIsLoading(false);
+          setLoaded(key);
         }
       });
 
     return () => {
       active = false;
+      controller.abort();
     };
   }, [debouncedSearch, selectedCategory]);
 
+  const isLoading=loaded!==JSON.stringify([debouncedSearch,selectedCategory]);
   return (
     <div className="space-y-6">
       <div>
