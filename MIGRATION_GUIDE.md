@@ -24,3 +24,15 @@ Run `npm run migrate -w server -- --apply` on the checked staging target. Repeat
 ## Roll back
 
 Stop new API instances, scheduled jobs and writes first. Preserve post-cutover data separately. Restore the matching database and bucket pair into an isolated target, validate counts, quotas, object samples, roles and login, then redirect traffic. Do not restart old workers on upgraded records. A database rollback alone cannot recover purged bytes. Reconcile intervening edits separately before reopening writes.
+
+## 2.1 indexes and optional fingerprint backfill
+
+Follow the existing backup, worker drain and staging procedure first. The new fields are optional. Normal reads continue when a fingerprint is missing. Existing SHA-256 values remain eligible for exact checks. Visual coverage of older content requires backfill.
+
+1. Use a controlled staging clone with a matching private storage copy. Confirm the selected MONGODB_URI and storage target without printing credentials. Disable mail and do not start the API or cleanup workers during the migration.
+2. Rehearse the existing migration dry run and approved staging apply. Its createIndexes step includes compound owner and checksum, owner and bands, and the partial unique owner and requestKeys multikey index. Verify indexes explicitly before enabling uploads. Investigate index conflicts without dropping or resetting records.
+3. From the root run `npm.cmd run fingerprints -w server` for a read-only count. The CLI disables auto-create and auto-index and requires an explicit database URI. The default does not read bucket content.
+4. Only on a verified and approved staging target use `npm.cmd run fingerprints -w server -- --apply`. It verifies the private bucket, visits active personal documents missing fingerprintedAt, checks stored size and any existing checksum, and conditionally updates only the same record, object pointer and revision. The process does not rewrite file bytes, historical versions, permissions, timestamps of last user edits or recycle records. It never removes or merges copies.
+5. Compare pending, changed and failed counts. Investigate every failure. Re-run the count after applying and account for skipped concurrent changes. A restore of legacy content can require a later pass. Confirm quotas, folder and checklist links, schedules, original hashes, history and access using synthetic owners. Retain the paired backup until acceptance.
+
+A failed run can leave successfully processed records in place. Repeating the command skips them. No production migration, production index creation or real bucket backfill was performed during local verification.
