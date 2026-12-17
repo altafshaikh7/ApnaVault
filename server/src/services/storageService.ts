@@ -24,7 +24,7 @@ async function ensureBucket(): Promise<void> {
     if (error) {
       throw new StorageServiceError('check_private_bucket', 'Private document storage is unavailable', error);
     }
-    if (!data || data.public) {
+    if (!data || data.public !== false) {
       throw new StorageServiceError('check_private_bucket', 'Private document storage is unavailable');
     }
   } catch (error) {
