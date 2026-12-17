@@ -9,6 +9,9 @@
     "start": "node dist/index.js",
     "type-check": "tsc --noEmit",
     "test": "vitest run src/tests",
+    "jobs": "node dist/scripts/runJobs.js",
+    "migrate": "tsx src/scripts/migrateVault.ts",
+    "verify:services": "tsx src/scripts/verifyServices.ts",
     "test:watch": "vitest src/tests",
     "test:integration:supabase": "tsx src/scripts/supabaseSmokeTest.ts"
   },
