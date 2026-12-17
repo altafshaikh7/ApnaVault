@@ -1,3 +1,4 @@
+import {get} from './vaultUI.js';
 import {Modal} from '../components/common/Modal.js';
 import { DocumentTools } from './DocumentTools.js';
 import React, { useEffect, useState } from 'react';
@@ -27,6 +28,14 @@ export const DocumentDetailPage: React.FC = () => {
   const [isDownloading, setIsDownloading] = useState(false);
   const [confirmDelete,askDelete]=useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [assigned,showProfile]=useState<{id:string,name:string}>();
+  const profileId=detailState.document?.profileId;
+  useEffect(()=>{
+    if(!profileId)return;
+    const abort=new AbortController();
+    get<{profiles:{id:string,name:string}[]}>('checklist',abort.signal).then(data=>{if(!abort.signal.aborted)showProfile(data.profiles.find(p=>p.id===profileId))}).catch(()=>{});
+    return ()=>abort.abort();
+  },[profileId]);
   const [isPreviewOpen, setIsPreviewOpen] = useState(false);
 
   useEffect(() => {
@@ -137,6 +146,7 @@ export const DocumentDetailPage: React.FC = () => {
                     <div className="min-w-0">
                       <div className="flex items-center gap-2 mb-1">
                         <CategoryBadge category={document.category} />
+                          {assigned&&assigned.id===profileId&&<span className="text-xs">{assigned.name}</span>}
                         <span className="text-[11px] text-slate-400">{document.mimeType}</span>
                       </div>
                       <h2 className="text-lg font-bold text-slate-900 break-words">{document.title}</h2>
