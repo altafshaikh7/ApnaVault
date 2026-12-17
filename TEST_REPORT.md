@@ -1,8 +1,8 @@
 # ApnaVault 2.0 verification report
 
-**17 December 2026 · E:\ApnaVault · main · base 20e9f42**
+**17 December 2026 · E:\ApnaVault · main · validation began at 20e9f42**
 
-**Release decision — hold production.** Local automated application checks passed. The browser, external providers, hosted staging clone and rollback drill are outstanding. No production migration, release, Git push or live document deletion was performed. [Deployment checklist and recovery commands](DEPLOYMENT_CHECKLIST.md) · [Migration guide](MIGRATION_GUIDE.md) · [Path inventory](PROGRESS.md)
+**Release decision — hold production.** Local automated checks and the responsive browser suite pass. Live provider connectivity/delivery, hosted staging migration, backup recovery and old-worker shutdown remain outstanding. No production migration, release, Git push or live document deletion was performed. [Deployment checklist and recovery commands](DEPLOYMENT_CHECKLIST.md) · [Migration guide](MIGRATION_GUIDE.md) · [Path inventory](PROGRESS.md)
 
 ## Scope and changes
 
@@ -13,7 +13,7 @@ Reviewed the 67 incoming paths by source scan and focused examination of the cha
 - Storage now fails closed for missing bucket privacy metadata. Invalid Resend credential format disables email readiness. Expiry delivery requires a provider receipt. The new mail test caught an over-redacted year and passed after the date was escaped separately. A previously processed custom reminder now reports a conflict instead of returning an empty success.
 - Added repeatable staged migration, HTTP client, browser and opt-in service runners. Updated README, migration guidance and release steps.
 
-## Final local results
+## Prior local results (initial checkpoint)
 
 |Check|Result|Evidence or scope|
 |---|---|---|
@@ -60,7 +60,7 @@ This protection cannot cancel an old process that already fetched a key. Unconve
 
 The CLI rehearsal compared collections, documents and indexes before and after dry-run. After two applies it checked retained users, memberships, folders, workspaces, notifications, the original object reference, one seeded version, an untouched legacy tombstone, a corrected deadline, six active jobs, a completed reminder and an unbound legacy grant. No collections or indexes were dropped. Existing folder uniqueness constraints can still conflict. Old unbound grants require deliberate regranting. Check custom legacy reminders and tombstones individually. The rehearsal did not use an external staging clone or a copy of live files.
 
-## External blockers
+## Initial external blocker observations (updated in the verification recheck below)
 
 - MongoDB is the application database. The configured Atlas connection returned ECONNREFUSED. Supabase provides object storage. Supabase and Resend DNS checks returned ENOTFOUND. The private bucket probe failed before file operations. Neither live storage policies nor hosted transaction behavior are confirmed.
 - The configured Resend key failed the format check and no controlled recipient was available. No live email was sent. Scheduled delivery and acceptance must be verified separately.
