@@ -48,6 +48,7 @@ app.use(standardRateLimiter);
 
 // Session authentication (resolves req.user / req.session if valid)
 app.use(authenticateSession);
+app.use((_req,res,next)=>{res.set('Cache-Control','private, no-store');next()});
 
 // CSRF validation on mutating requests
 app.use(validateCsrf);
