@@ -3,7 +3,6 @@ import { Page } from './VaultPage.js';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { apiClient } from '../services/apiClient.js';
-import { uploadDocument } from '../services/documentApi.js';
 import { button, control, subtle, panel, row, useVault, fields } from './vaultUI.js';
 
 type Item = { id: string; label: string; category: string; status: string; document?: string };
@@ -267,36 +266,8 @@ export function Checklist() {
                       </option>
                     ))}
                   </select>
-                  <label className={subtle}>
-                    Upload{' '}
-                    <input
-                      type="file"
-                      disabled={busy}
-                      className="max-w-full text-xs"
-                      accept=".pdf,.jpg,.jpeg,.png"
-                      onChange={(e) => {
-                        const file = e.target.files?.[0];
-                        if (!file) return;
-                        e.target.value = '';
-                        void run(async () => {
-                          const doc = await uploadDocument({
-                            file,
-                            title: i.label,
-                            category: 'other',
-                            description: '',
-                            tags: [],
-                            issueDate: '',
-                            expiryDate: '',
-                          });
-                          try {
-                            await update({ document: doc.id });
-                          } catch {
-                            throw new Error('Uploaded to Documents. Reload and link the file manually.');
-                          }
-                        });
-                      }}
-                    />
-                  </label>
+                  <Link className={subtle} to={'/upload?scan=1&profile='+p.id+'&item='+i.id}>Scan document</Link>
+                  <Link className={subtle} to={'/upload?profile='+p.id+'&item='+i.id}>Upload</Link>
                   <label>
                     <input
                       type="checkbox"
