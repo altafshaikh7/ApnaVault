@@ -21,6 +21,9 @@ import type { DocumentItem } from '../types/document.js';
 import { ApiException } from '../types/api.js';
 
 export const RemindersPage: React.FC = () => {
+  const [query,search]=useState('');
+  const [status,filter]=useState('');
+  const [now]=useState(Date.now);
   const [reminders, setReminders] = useState<Reminder[]>([]);
   const [documents, setDocuments] = useState<DocumentItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -34,29 +37,27 @@ export const RemindersPage: React.FC = () => {
   const [modalError, setModalError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
-  const loadData = async () => {
-    setIsLoading(true);
-    setError(null);
+  const loadData = React.useCallback(async () => {
     try {
       const [remindersRes, docs] = await Promise.all([
         apiClient.get<{ success: boolean; data: { reminders: Reminder[] } }>('/reminders'),
         listDocuments(),
       ]);
+      setError(null);
       setReminders(remindersRes.data?.reminders || []);
-      setDocuments(docs);
-      if (docs.length > 0 && !selectedDocId) {
-        setSelectedDocId(docs[0].id);
-      }
+      setDocuments(docs.filter(d=>d.expiryDate));
+      setSelectedDocId(old=>docs.some(d=>d.expiryDate&&d.id===old)?old:docs.find(d=>d.expiryDate)?.id??'');
     } catch (err: unknown) {
       setError(err instanceof ApiException ? err.message : 'Unable to load reminders.');
     } finally {
       setIsLoading(false);
     }
-  };
+  },[]);
 
   useEffect(() => {
-    loadData();
-  }, []);
+    const timer=window.setTimeout(loadData,0);
+    return ()=>window.clearTimeout(timer);
+  }, [loadData]);
 
   const handleCreateReminder = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -149,12 +150,18 @@ export const RemindersPage: React.FC = () => {
           <div>
             <CardTitle>Automated Expiry Alerts</CardTitle>
             <CardDescription className="mt-1">
-              ApnaVault automatically monitors documents with expiry dates and alerts you before expiration via email and in-app notifications.
+              Alerts run at 9 AM in your preferred timezone. Configure intervals and email delivery in Settings.
             </CardDescription>
           </div>
         </div>
       </Card>
 
+      <div className="flex flex-wrap gap-3 text-sm">
+        <input className="border rounded-lg p-2" aria-label="Search reminders" placeholder="Search titles" onChange={e=>search(e.target.value)}/>
+        <select className="border rounded-lg p-2" aria-label="Filter status" onChange={e=>filter(e.target.value)}><option value="">All alerts</option><option value="active">Scheduled</option><option value="completed">Sent</option><option value="dismissed">Dismissed</option><option value="failed">Failed</option></select>
+      </div>
+      {documents.filter(d=>d.expiryDate&&Date.parse(d.expiryDate)<=now).map(d=><a className="block text-red-700 text-sm" key={d.id} href={'/documents/'+d.id}>Expired · {d.title} · Renew</a>)}
+      {documents.filter(d=>d.renewalDate).map(d=><p key={d.id} className="text-sm text-emerald-800">Renewed · {d.title} · {d.renewalDate?.slice(0,10)}</p>)}
       {/* Reminders List or Empty State */}
       {error ? (
         <ErrorState message={error} onRetry={loadData} />
@@ -181,7 +188,7 @@ export const RemindersPage: React.FC = () => {
         />
       ) : (
         <div className="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-xs divide-y divide-slate-100">
-          {reminders.map((reminder) => (
+          {reminders.filter(r=>(!status||status===r.status)&&r.documentTitle.toLowerCase().includes(query.toLowerCase())).map((reminder) => (
             <div key={reminder.id} className="p-4 flex items-center justify-between hover:bg-slate-50/50">
               <div className="flex items-center gap-3">
                 <div className="w-9 h-9 rounded-lg bg-slate-100 flex items-center justify-center text-slate-600">
@@ -205,7 +212,7 @@ export const RemindersPage: React.FC = () => {
                       : 'bg-slate-100 text-slate-500'
                   }`}
                 >
-                  {reminder.status}
+                  {reminder.status==='completed'?'Sent':reminder.status==='active'?'Scheduled':reminder.status}
                 </span>
                 {reminder.status === 'active' && (
                   <Button
@@ -280,16 +287,7 @@ export const RemindersPage: React.FC = () => {
                 <label className="block text-xs font-semibold text-slate-700 mb-1.5">
                   Notice Period
                 </label>
-                <select
-                  value={daysBefore}
-                  onChange={(e) => setDaysBefore(Number(e.target.value))}
-                  className="block w-full rounded-lg border border-slate-300 py-2 px-3 text-xs text-slate-900 bg-white focus:outline-none focus:ring-2 focus:ring-slate-900"
-                >
-                  <option value={30}>30 days before expiry (Recommended)</option>
-                  <option value={15}>15 days before expiry</option>
-                  <option value={7}>7 days before expiry</option>
-                  <option value={1}>1 day before expiry</option>
-                </select>
+                <input aria-label="Days before expiry" type="number" min="0" max="365" value={daysBefore} onChange={e=>setDaysBefore(Number(e.target.value))} className="border rounded-lg p-2"/> days before expiry
               </div>
 
               <Input
