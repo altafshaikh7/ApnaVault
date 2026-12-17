@@ -1,3 +1,5 @@
+import { AuditLog } from '../models/AuditLog.js';
+import { DocumentPermission } from '../models/DocumentPermission.js';
 import type { Request, Response, NextFunction } from 'express';
 import { Types } from 'mongoose';
 import { Invitation } from '../models/Invitation.js';
@@ -53,6 +55,7 @@ export class InvitationController {
 
       const workspaceId = workspace._id as Types.ObjectId;
 
+      await Invitation.updateMany({workspaceId,email,status:'pending',expiresAt:{$lte:new Date()}},{status:'expired'});
       // Check for existing pending invitation to this email in this workspace
       const existing = await Invitation.findOne({
         workspaceId,
@@ -91,7 +94,7 @@ export class InvitationController {
         workspaceId,
         email,
         role,
-        token: rawToken,
+        token: TokenService.hashToken(rawToken),
         invitedBy,
         status: 'pending',
         expiresAt,
@@ -126,6 +129,7 @@ export class InvitationController {
         createdAt: invitation.createdAt,
       };
 
+      await AuditLog.create({workspaceId,userId:invitedBy,action:'Member invited'});
       sendSuccess(res, { invitation: safeInvitation }, 'Invitation sent successfully', 201);
     } catch (error) {
       next(error);
@@ -205,6 +209,7 @@ export class InvitationController {
         return;
       }
 
+      await Invitation.updateMany({workspaceId:workspace._id,status:'pending',expiresAt:{$lte:new Date()}},{status:'expired'});
       const invitations = await Invitation.find({ workspaceId: workspace._id })
         .sort({ createdAt: -1 })
         .lean();
@@ -344,40 +349,39 @@ export class InvitationController {
         return next(new AppError('This invitation has expired', 410, undefined, true));
       }
 
+      if(action==='accept'&&invitation.role==='admin'&&!req.user!.isEmailVerified)
+        throw new AppError('Verify your email before accepting an administrator role',403);
+      const claim=await Invitation.updateOne({_id:invitation._id,status:'pending',expiresAt:{$gt:new Date()}},
+        {status:action==='accept'?'accepted':'declined',...(action==='accept'?{acceptedAt:new Date()}:{})});
+      if(!claim.modifiedCount)throw new AppError('Invitation has already been processed',409);
       if (action === 'accept') {
         // Check if already a member (idempotency guard)
-        const alreadyMember = await WorkspaceMember.findOne({
-          workspaceId: invitation.workspaceId,
-          userId,
-        });
-        if (!alreadyMember) {
-          await WorkspaceMember.create({
-            workspaceId: invitation.workspaceId,
-            userId,
-            role: invitation.role,
-            invitedBy: invitation.invitedBy,
-          });
+        try{
+          await WorkspaceMember.updateOne({workspaceId:invitation.workspaceId,userId},
+            {$setOnInsert:{role:invitation.role,invitedBy:invitation.invitedBy}},{upsert:true});
+        }catch(error){
+          await Invitation.updateOne({_id:invitation._id,status:'accepted'},{status:'pending',$unset:{acceptedAt:1}});
+          throw error;
         }
-
-        invitation.status = 'accepted';
-        invitation.acceptedAt = new Date();
-        await invitation.save();
+        invitation.status='accepted';
+        invitation.acceptedAt=new Date();
 
         await Notification.updateMany(
           { 'metadata.invitationId': invitation._id.toString() },
           { $set: { isRead: true, readAt: new Date() } }
         );
 
+        await AuditLog.create({workspaceId:invitation.workspaceId,userId,action:'Invitation accepted'});
         sendSuccess(res, { invitation }, 'Invitation accepted. You have joined the workspace.', 200);
       } else {
         invitation.status = 'declined';
-        await invitation.save();
 
         await Notification.updateMany(
           { 'metadata.invitationId': invitation._id.toString() },
           { $set: { isRead: true, readAt: new Date() } }
         );
 
+        await AuditLog.create({workspaceId:invitation.workspaceId,userId,action:'Invitation declined'});
         sendSuccess(res, { invitation }, 'Invitation declined.', 200);
       }
     } catch (error) {
@@ -422,8 +426,9 @@ export class InvitationController {
         );
       }
 
+      const cancelled=await Invitation.updateOne({_id:invitation._id,status:'pending'},{status:'cancelled'});
+      if(!cancelled.modifiedCount)throw new AppError('Invitation already processed',409);
       invitation.status = 'cancelled';
-      await invitation.save();
 
       await Notification.updateMany(
         { 'metadata.invitationId': invitation._id.toString() },
@@ -508,14 +513,8 @@ export class InvitationController {
       // Delete the membership record
       await WorkspaceMember.deleteOne({ _id: targetMember._id });
 
-      // Clean up any DocumentPermission granted to this removed user
-      try {
-        const { DocumentPermission } = await import('../models/DocumentPermission.js');
-        await DocumentPermission.deleteMany({ grantedToUserId: removedUserId });
-      } catch {
-        // Non-blocking cleanup
-      }
-
+      await DocumentPermission.deleteMany({workspaceId:workspace._id,$or:[{grantedToUserId:removedUserId},{grantedByUserId:removedUserId}]});
+      await AuditLog.create({workspaceId:workspace._id,userId:callerId,action:'Member removed'});
       sendSuccess(res, { removedMemberId: memberId }, 'Member removed successfully', 200);
     } catch (error) {
       next(error);
