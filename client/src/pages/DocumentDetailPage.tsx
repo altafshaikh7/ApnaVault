@@ -1,3 +1,5 @@
+import {Modal} from '../components/common/Modal.js';
+import { DocumentTools } from './DocumentTools.js';
 import React, { useEffect, useState } from 'react';
 import { useNavigate, useParams, Link } from 'react-router-dom';
 import { FileText, Calendar, Download, Trash2, ArrowLeft, Shield, FileCheck, Eye } from 'lucide-react';
@@ -23,6 +25,7 @@ export const DocumentDetailPage: React.FC = () => {
   const [detailState, setDetailState] = useState<DetailState>({ id: '' });
   const [actionError, setActionError] = useState<string | null>(null);
   const [isDownloading, setIsDownloading] = useState(false);
+  const [confirmDelete,askDelete]=useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [isPreviewOpen, setIsPreviewOpen] = useState(false);
 
@@ -68,7 +71,7 @@ export const DocumentDetailPage: React.FC = () => {
   };
 
   const handleDelete = async () => {
-    if (!id || !window.confirm('Delete this document permanently?')) return;
+    if (!id) return;
     setIsDeleting(true);
     setActionError(null);
     try {
@@ -97,7 +100,7 @@ export const DocumentDetailPage: React.FC = () => {
           <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
             Document Details
           </h1>
-          <p className="text-xs text-slate-500">Private document</p>
+          <p className="text-xs text-slate-500">{document?.level} access</p>
         </div>
       </div>
 
@@ -230,22 +233,26 @@ export const DocumentDetailPage: React.FC = () => {
               </Card>
             </div>
 
-            <Card className="p-5 h-fit">
+            {document.level==='owner'&&<Card className="p-5 h-fit">
               <CardTitle>Document Actions</CardTitle>
-              <CardDescription>Delete this personal document from your vault</CardDescription>
+              <CardDescription>Recover your document for 30 days after deletion.</CardDescription>
               <Button
                 variant="danger"
                 size="sm"
                 className="w-full mt-4 justify-start text-xs"
                 isLoading={isDeleting}
-                onClick={() => void handleDelete()}
+                onClick={() => askDelete(true)}
                 leftIcon={<Trash2 className="w-4 h-4" />}
               >
                 Delete Document
               </Button>
-            </Card>
+            </Card>}
           </div>
-
+          <DocumentTools key={document.id} doc={document} refresh={async()=>setDetailState({id:document.id,document:await getDocument(document.id)})}/>
+          {confirmDelete&&<Modal title="Move to recycle bin?" isOpen onClose={()=>askDelete(false)}>
+            <p className="text-sm mb-4">You can restore {document.title} for 30 days. Shared access will stop.</p>
+            <Button variant="danger" onClick={()=>{askDelete(false);void handleDelete()}}>Move to bin</Button>
+          </Modal>}
           {/* Document Preview Modal */}
           <DocumentPreviewModal
             isOpen={isPreviewOpen}
