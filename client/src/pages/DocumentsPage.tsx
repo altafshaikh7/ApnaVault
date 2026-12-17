@@ -30,7 +30,7 @@ import {
   deleteDocument,
   listDocuments,
   listFolders,
-  createFolder,
+  createFolder, renameFolder,
   deleteFolder,
   moveDocument,
 } from '../services/documentApi.js';
@@ -47,7 +47,8 @@ export const DocumentsPage: React.FC = () => {
 
   const [documents, setDocuments] = useState<DocumentItem[]>([]);
   const [folders, setFolders] = useState<FolderItem[]>([]);
-  const [currentFolderId, setCurrentFolderId] = useState<string | null>(folderParam);
+  const currentFolderId = folderParam;
+  const sequence = React.useRef(0);
   const [breadcrumbs, setBreadcrumbs] = useState<BreadcrumbItem[]>([
     { id: null, name: 'All Documents' },
   ]);
@@ -55,6 +56,7 @@ export const DocumentsPage: React.FC = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<DocumentCategory | 'all'>('all');
   const [sortBy, setSortBy] = useState<DocumentSortOption>('recent');
+  const [archive,toggleArchive]=useState(false);
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -75,38 +77,51 @@ export const DocumentsPage: React.FC = () => {
   const [previewDoc, setPreviewDoc] = useState<DocumentItem | null>(null);
 
   // Fetch documents and folders whenever currentFolderId changes
-  const loadData = async (folderId: string | null) => {
-    setIsLoading(true);
-    setError(null);
+  const loadData = React.useCallback(async (folderId: string | null) => {
+    const requestId = ++sequence.current;
+
     try {
       const [docs, fldrs] = await Promise.all([
-        listDocuments({ folderId: folderId || 'root' }),
-        listFolders(folderId || 'root'),
+        listDocuments({ folderId: archive?'all':folderId || 'root',isArchived:archive }),
+        listFolders(),
       ]);
+      if(requestId !== sequence.current) return;
+      const path: BreadcrumbItem[] = [];
+      let cursor = folderId;
+      while(cursor){
+        const folder = fldrs.find(f=>f.id===cursor);
+        if(!folder || path.some(f=>f.id===cursor)) throw new Error('Invalid folder');
+        path.unshift(folder);
+        cursor=folder.parentId;
+      }
+      setError(null);
+      setBreadcrumbs([{id:null,name:'All Documents'},...path]);
       setDocuments(docs);
-      setFolders(fldrs);
+      setFolders(fldrs.filter(f=>f.parentId===folderId));
     } catch (err: unknown) {
+      if(requestId !== sequence.current) return;
       setError(err instanceof ApiException ? err.message : 'Unable to load library contents.');
     } finally {
-      setIsLoading(false);
+      if(requestId === sequence.current) setIsLoading(false);
     }
-  };
+  },[archive]);
 
   useEffect(() => {
-    loadData(currentFolderId);
-  }, [currentFolderId]);
+    sequence.current++;
+    const timer=window.setTimeout(()=>void loadData(currentFolderId),0);
+    return ()=>{window.clearTimeout(timer);};
+  }, [currentFolderId,loadData]);
 
   // Handle opening a folder
   const handleOpenFolder = (folder: FolderItem) => {
-    setCurrentFolderId(folder.id);
-    setBreadcrumbs((prev) => [...prev, { id: folder.id, name: folder.name }]);
+    setIsLoading(true);
     setSearchParams({ folderId: folder.id });
   };
 
   // Handle clicking a breadcrumb item
-  const handleBreadcrumbClick = (item: BreadcrumbItem, index: number) => {
-    setCurrentFolderId(item.id);
-    setBreadcrumbs((prev) => prev.slice(0, index + 1));
+  const handleBreadcrumbClick = (item: BreadcrumbItem) => {
+    if(item.id===currentFolderId)return;
+    setIsLoading(true);
     if (item.id) {
       setSearchParams({ folderId: item.id });
     } else {
@@ -146,10 +161,7 @@ export const DocumentsPage: React.FC = () => {
 
     try {
       await deleteFolder(folder.id);
-      setFolders((prev) => prev.filter((f) => f.id !== folder.id));
-      // Reload documents as any displaced documents might appear here
-      const docs = await listDocuments({ folderId: currentFolderId || 'root' });
-      setDocuments(docs);
+      await loadData(currentFolderId);
     } catch (err: unknown) {
       setError(err instanceof ApiException ? err.message : 'Failed to delete folder.');
     }
@@ -163,7 +175,8 @@ export const DocumentsPage: React.FC = () => {
       const allFolders = await listFolders();
       setAllWorkspaceFolders(allFolders);
     } catch {
-      setAllWorkspaceFolders(folders);
+      setMovingDoc(null);
+      setError('Unable to load destination folders.');
     }
   };
 
@@ -176,14 +189,14 @@ export const DocumentsPage: React.FC = () => {
       setMovingDoc(null);
       await loadData(currentFolderId);
     } catch (err: unknown) {
-      alert(err instanceof ApiException ? err.message : 'Failed to move document.');
+      setError(err instanceof ApiException ? err.message : 'Failed to move document.');
     } finally {
       setIsMoving(false);
     }
   };
 
   const handleDelete = async (id: string) => {
-    if (!window.confirm('Delete this document permanently?')) return;
+    if (!window.confirm('Move this document to the recycle bin for 30 days?')) return;
     try {
       await deleteDocument(id);
       setDocuments((current) => current.filter((document) => document.id !== id));
@@ -279,6 +292,7 @@ export const DocumentsPage: React.FC = () => {
         </div>
       </div>
 
+      <button className="text-sm font-semibold text-emerald-800" onClick={()=>{setIsLoading(true);toggleArchive(!archive)}}>{archive?'Return to documents':'View archived documents'}</button>
       {/* Breadcrumb Navigation */}
       <nav aria-label="Folder Breadcrumb" className="flex items-center gap-1.5 text-xs text-slate-500 bg-slate-50 border border-slate-200/80 px-3.5 py-2 rounded-xl overflow-x-auto">
         {breadcrumbs.map((item, index) => {
@@ -288,7 +302,7 @@ export const DocumentsPage: React.FC = () => {
               {index > 0 && <ChevronRight className="w-3.5 h-3.5 text-slate-300 shrink-0" />}
               <button
                 type="button"
-                onClick={() => handleBreadcrumbClick(item, index)}
+                onClick={() => handleBreadcrumbClick(item)}
                 className={`font-medium transition-colors whitespace-nowrap ${
                   isLast
                     ? 'text-slate-900 font-bold pointer-events-none'
@@ -303,7 +317,7 @@ export const DocumentsPage: React.FC = () => {
       </nav>
 
       {/* Folders Section */}
-      {folders.length > 0 && (
+      {!archive&&folders.length > 0 && (
         <div className="space-y-2.5">
           <h2 className="text-xs font-bold text-slate-500 uppercase tracking-wider">Folders</h2>
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3">
@@ -311,16 +325,22 @@ export const DocumentsPage: React.FC = () => {
               <div
                 key={folder.id}
                 onClick={() => handleOpenFolder(folder)}
+                tabIndex={0} role="group" onKeyDown={e=>{if(e.target===e.currentTarget&&e.key==='Enter')handleOpenFolder(folder)}}
                 className="group relative bg-white border border-slate-200 hover:border-emerald-300 hover:shadow-xs rounded-xl p-3.5 cursor-pointer transition-all flex flex-col justify-between"
               >
                 <div className="flex items-start justify-between gap-2 mb-2">
                   <div className="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-700 flex items-center justify-center group-hover:scale-105 transition-transform">
                     <FolderIcon className="w-4 h-4" />
                   </div>
+                  <button className="text-xs text-emerald-800" onClick={async e=>{
+                    e.stopPropagation();
+                    const name=window.prompt('Rename folder',folder.name);
+                    if(name)try{await renameFolder(folder.id,name);await loadData(currentFolderId)}catch(err){setError(err instanceof Error?err.message:'Rename failed')}
+                  }}>Rename</button>
                   <button
                     type="button"
                     onClick={(e) => handleDeleteFolder(folder, e)}
-                    className="opacity-0 group-hover:opacity-100 p-1 text-slate-400 hover:text-red-600 rounded transition-opacity"
+                    className="p-1 text-slate-400 hover:text-red-600 rounded transition-opacity"
                     title="Delete folder"
                     aria-label={`Delete folder ${folder.name}`}
                   >
