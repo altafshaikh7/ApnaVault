@@ -99,7 +99,10 @@ try {
       site.post('/' + nonce, express.json(), (req, res) => {
         res.end();
         console.log(req.body.step);
-        if (req.body.error) reject(Error(req.body.error));
+        if (req.body.error) {
+          console.error('Browser failure diagnostics', JSON.stringify(req.body));
+          reject(Error(req.body.error));
+        }
         if (req.body.done) resolve();
       });
       timer = setTimeout(() => reject(Error('Browser test timed out')), 120000);
