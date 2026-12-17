@@ -20,9 +20,26 @@ export const Modal: React.FC<ModalProps> = ({
   footer,
   maxWidth = 'md',
 }) => {
+  const titleId=React.useId();
+  const dialog=React.useRef<HTMLDivElement>(null);
+  useEffect(()=>{
+    if(!isOpen||!dialog.current)return;
+    const previous=document.activeElement;
+    const content=dialog.current;
+    if(!content.contains(previous))content.querySelector('button')?.focus();
+    const trap=(event:KeyboardEvent)=>{
+      if(event.key!=='Tab'||!content.contains(document.activeElement))return;
+      const controls=content.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), a[href]');
+      const first=controls[0],last=controls[controls.length-1];
+      if(event.shiftKey&&document.activeElement===first){event.preventDefault();last?.focus()}
+      else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first?.focus()}
+    };
+    content.addEventListener('keydown',trap);
+    return ()=>{content.removeEventListener('keydown',trap);if(previous instanceof HTMLElement)previous.focus()};
+  },[isOpen]);
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && isOpen) {
+      if (event.key === 'Escape' && isOpen && document.activeElement?.closest('[role=dialog]')===dialog.current) {
         onClose();
       }
     };
@@ -52,7 +69,7 @@ export const Modal: React.FC<ModalProps> = ({
       className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6"
       role="dialog"
       aria-modal="true"
-      aria-labelledby="modal-title"
+      ref={dialog} aria-labelledby={titleId}
     >
       {/* Backdrop */}
       <div
@@ -63,11 +80,11 @@ export const Modal: React.FC<ModalProps> = ({
 
       {/* Modal Dialog */}
       <div
-        className={`relative w-full ${maxWidthClasses[maxWidth]} bg-white rounded-xl shadow-xl border border-slate-200/80 overflow-hidden transform transition-all z-10`}
+        className={`relative w-full ${maxWidthClasses[maxWidth]} bg-white rounded-xl shadow-xl border border-slate-200/80 max-h-[90vh] overflow-y-auto break-words transform transition-all z-10`}
       >
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100">
           <div>
-            <h3 id="modal-title" className="text-base font-semibold text-slate-900">
+            <h3 id={titleId} className="text-base font-semibold text-slate-900">
               {title}
             </h3>
             {description && <p className="text-xs text-slate-500 mt-0.5">{description}</p>}
