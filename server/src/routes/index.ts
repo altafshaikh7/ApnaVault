@@ -1,3 +1,4 @@
+import { vault } from './vault.js';
 import { Router } from 'express';
 import { healthRouter } from './health.js';
 import { authRouter } from './auth.js';
@@ -16,3 +17,4 @@ v1Router.use('/invitations', invitationsRouter);
 v1Router.use('/folders', foldersRouter);
 v1Router.use('/notifications', notificationsRouter);
 v1Router.use('/reminders', remindersRouter);
+v1Router.use('/vault',vault);
