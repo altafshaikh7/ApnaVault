@@ -105,7 +105,10 @@ try {
         }
         if (req.body.done) resolve();
       });
-      timer = setTimeout(() => reject(Error('Browser test timed out')), 120000);
+      timer = setTimeout(
+        () => reject(Error('Browser test timed out')),
+        process.env.VAULT_EXTERNAL_BROWSER === '1' ? 360000 : 120000,
+      );
     });
     site.get('/suite', (_, res) =>
       res.send(
@@ -155,10 +158,22 @@ try {
     !doc ||
     doc.versions.length !== 3 ||
     doc.isDeleted ||
-    objects.size !== 2 ||
+    objects.size !== 4 ||
     (await Reminder.countDocuments({ documentId: doc.id, status: 'active' })) !== 6
   )
     throw Error('Unexpected persisted state');
+  if (contracts && (await DocumentModel.countDocuments()) !== 2) throw Error('Incorrect document count');
+  if (!contracts) {
+    const scan = await DocumentModel.findOne({ title: /^Scan-/ });
+    if (
+      !scan ||
+      scan.versions.length !== 1 ||
+      !scan.visual.length ||
+      !objects.get(scan.storageKey)?.toString('latin1').includes('/Count 2')
+    )
+      throw Error('Missing two-page scan or visual signature');
+    if ((await DocumentModel.countDocuments()) !== 3) throw Error('Unexpected duplicate record');
+  }
   if ((await Session.countDocuments({ isValid: true })) !== 1) throw Error('Stale session');
   console.log('PASS persisted history, storage double, reminder jobs and session revocation');
 } finally {
