@@ -12,7 +12,7 @@ const upload = multer({
   limits: { fileSize: MAX_FILE_SIZE, files: 1, fields: 10, fieldSize: 16 * 1024 },
 });
 
-function receiveDocument(req: Request, res: Response, next: NextFunction): void {
+export function receiveDocument(req: Request, res: Response, next: NextFunction): void {
   upload.single('file')(req, res, (error: unknown) => {
     if (error) {
       if (error instanceof multer.MulterError && error.code === 'LIMIT_FILE_SIZE') {
