@@ -12,27 +12,23 @@ export interface DocumentPreviewModalProps {
   documentTitle: string;
 }
 
-export const DocumentPreviewModal: React.FC<DocumentPreviewModalProps> = ({
+export const DocumentPreviewModal: React.FC<DocumentPreviewModalProps> = props =>
+  props.isOpen&&props.documentId?<PreviewContent key={props.documentId} {...props}/>:null;
+
+const PreviewContent:React.FC<DocumentPreviewModalProps> = ({
   isOpen,
   onClose,
   documentId,
   documentTitle,
 }) => {
   const [preview, setPreview] = useState<DocumentPreview | null>(null);
-  const [isLoading, setIsLoading] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [isDownloading, setIsDownloading] = useState(false);
 
   useEffect(() => {
-    if (!isOpen || !documentId) {
-      setPreview(null);
-      setError(null);
-      return;
-    }
-
+    if(!documentId)return;
     let active = true;
-    setIsLoading(true);
-    setError(null);
 
     void getDocumentPreview(documentId)
       .then((data) => {
