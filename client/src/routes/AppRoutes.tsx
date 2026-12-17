@@ -1,3 +1,5 @@
+import {Checklist} from '../pages/Checklist.js';
+import { Bin,Shared,Activity } from '../pages/VaultPages.js';
 import React from 'react';
 import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { AppLayout } from '../layouts/AppLayout.js';
@@ -58,6 +60,10 @@ export const AppRoutes: React.FC = () => {
 
       {/* Authenticated application shell */}
       <Route element={<ProtectedRoute />}>
+        <Route path="/checklist" element={<Checklist/>}/>
+        <Route path="/shared" element={<Shared/>}/>
+        <Route path="/bin" element={<Bin/>}/>
+        <Route path="/activity" element={<Activity/>}/>
         <Route path="/dashboard" element={<DashboardPage />} />
         <Route path="/documents" element={<DocumentsPage />} />
         <Route path="/documents/:id" element={<DocumentDetailPage />} />
