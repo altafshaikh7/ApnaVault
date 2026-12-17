@@ -212,3 +212,25 @@ FILE tests/contracts.mjs
 FILE tests/runner.js
 FILE tests/staging.mjs
 ~~~
+
+## 2.1 local work on main
+Phase 0 complete. Baseline 155 server and 5 client tests, lint, type checks and builds passed. See ADVANCED_FEATURES_PLAN.md. Release remains on hold.
+Phases 1-3 in progress. Added indexed signature fields and bounded visual comparisons. Installed sharp 0.35.6 from integrity-checked offline cache. Next wire reservation and replay guards.
+Phases 1-3. Reservation and replay guards were already wired on resume. Separated the unique request key index from historical versions. Server type-check and 160 tests passed including five new duplicate, replay, isolation, quota and visual cases. A direct Vitest launch used a non-writable Mongo cache. The workspace npm script used the installed binary successfully. Backfill apply against storage remains pending.
+Phase 4. Protected duplicate list, preview and explicit bin controls added. Client type-check and 5 tests passed. Addressing lint warnings and connecting the upload modal in phase 5.
+Phase 5 queue engine. 7 client tests, client type check and lint passed. Bounded parallel workers, cancellation, mixed outcomes, retry keys and metadata overrides tested. Phase 6 panel and real multipart progress connected, browser tests pending.
+Phase 6. Queue panel, comparison, quota preflight, explicit copy and version actions wired. 7 client tests, type check and lint passed. Excluded upload-only fields from the editor metadata route.
+Phase 7. Media stream acquisition, cleanup and fallback helpers passed client type-check, lint and 9 tests. Isolated server responded 200. Chrome exited 4294930433 before assertions. Testing Edge next.
+Phase 8. Detection, warnings, convexity checks and inverse projective correction passed 12 client tests including tilted, rotated, dim and blurred synthetic cases. Type-check and lint passed.
+Phase 9. Editor controls, filters, reversible preview and worker added. Type-check, lint and 13 client tests passed. Edge exited 0 and Chromium headless shell exited 2147483651 before assertions. Browser gate open.
+Phase 10. JPEG page writer and ordering tests passed with 14 total client tests, lint and client type check. Integrated camera, editor and generation into Upload. Browser verification pending.
+Phase 11. Optional device TextDetector and rule-based suggestions added. 15 client tests passed plus type-check and lint. Tesseract.js registry ENOTFOUND. Language support depends on the device. Actual OCR recognition not verified.
+Phase 12. Added scan entry points, authorized profile display, per-file version target and checklist linking. Client type-check and 15 tests passed. Corrected a route-state lint warning. Added synthetic browser scenarios.
+
+Phase 13 in progress. Isolated HTTP contracts and two-pass migration rehearsal passed before the extended PDF scenario. Added server tests for backfill read-only mode, mismatched bytes, repeated application and idempotent versions. 162 server tests passed. Added client header bounds and bitmap cleanup coverage. 17 client tests passed, both type checks and client lint passed. External browser test URL gave ERR_CONNECTION_REFUSED in the in-app browser and ERR_CONNECTION_TIMED_OUT in native Chrome. Browser gate remains open.
+
+Phase 13 local checks complete. Added pre-decode dimensions, OCR failure cleanup, active cancellation, duplicate wait-state, full-vault, forged checksum and authorization tests. Checklist uploads now enter shared review. Browser assertions remain blocked. Both type checks, Oxlint, 164 server tests, 20 client tests, build, extended HTTP contracts and disposable migration rehearsal passed. Entry gzip 130.05 kB, scanner gzip 9.02 kB. Live service verifier failed MongoDB topology and bucket checks. Mail credential format failed. No mail sent. Clean install attempted in temporary directories only. Default cache missed undici-types 6.21.0 and the user cache retry hit EPERM on npm workspace linking.
+
+Phase 14 documentation and verification. Updated README with five vertical diagrams, API, migration, deployment checklist, implementation and test reports. The 2.1 file inventory and limitations are in ADVANCED_FEATURES_REPORT.md. Existing main HEAD e1ebadb499a488f2da3d4194c6df72a8a9c0c692. Nothing staged, committed, deployed or pushed.
+
+Next checkpoint — HOLD. Start with a clean lockfile install on a host that supports npm workspace links and native sharp. Run the existing browser harness with working Chromium, then verify real cameras, mobile layouts, optional OCR and queue interactions. Resolve provider access, controlled email delivery, paired backup recovery, old worker drainage and the isolated clone migration and backfill before considering release. Do not run live jobs or writes on the current unverified configuration.
