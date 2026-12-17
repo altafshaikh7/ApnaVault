@@ -46,8 +46,8 @@ function attachConnectionListeners(): void {
     console.log(`[Database] Connected to MongoDB at ${mongoose.connection.host}/${mongoose.connection.name}`);
   });
 
-  mongoose.connection.on('error', (err: Error) => {
-    console.error('[Database] MongoDB connection error:', err.message);
+  mongoose.connection.on('error', () => {
+    console.error('[Database] MongoDB connection error');
   });
 
   mongoose.connection.on('disconnected', () => {
@@ -84,10 +84,9 @@ export async function connectDatabase(uri?: string): Promise<boolean> {
     try {
       await mongoose.connect(connectionUri, { serverSelectionTimeoutMS: 5000 });
       return true;
-    } catch (error: unknown) {
-      const safeUri = sanitizeMongoUri(connectionUri);
-      const safeMessage = sanitizeMongoUri(error instanceof Error ? error.message : String(error));
-      console.error(`[Database] Failed to connect to MongoDB at ${safeUri}: ${safeMessage}`);
+    } catch {
+      const safeUri = sanitizeMongoUri(connectionUri).split('?')[0];
+      console.error(`[Database] Failed to connect to MongoDB at ${safeUri}`);
       return false;
     }
   };
@@ -96,7 +95,7 @@ export async function connectDatabase(uri?: string): Promise<boolean> {
   if (await tryConnect(primaryUri)) return true;
 
   // Fallback in development environment
-  if (env.NODE_ENV === 'development' && primaryUri !== fallbackUri) {
+  if (uri === undefined && env.NODE_ENV === 'development' && primaryUri !== fallbackUri) {
     console.warn('[Database] Falling back to local MongoDB instance.');
     if (await tryConnect(fallbackUri)) return true;
   }
