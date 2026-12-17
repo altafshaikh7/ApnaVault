@@ -104,6 +104,10 @@ export class AuthController {
         const { AppError } = await import('../utils/AppError.js');
         return next(new AppError('User not found', 404, undefined, true));
       }
+      if(updates.timezone){
+        const {refreshSchedules}=await import('../services/reminderService.js');
+        await refreshSchedules(updatedUser._id);
+      }
       sendSuccess(res, { user: updatedUser }, 'Profile updated', 200);
     } catch (error) {
       next(error);
