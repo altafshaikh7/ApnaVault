@@ -22,7 +22,9 @@ const observeBrowser = () => {
     try {
       const response = await fetch(input, options);
       if (!response.ok) {
-        browserDiagnostics.failedRequests.push(`${method} ${new URL(url, win.location.href).pathname} ${response.status}`);
+        browserDiagnostics.failedRequests.push(
+          `${method} ${new URL(url, win.location.href).pathname} ${response.status}`,
+        );
       }
       return response;
     } catch (error) {
@@ -120,6 +122,74 @@ try {
   await expectText('Version 1');
   const path = frame.contentWindow.location.pathname;
   await report('Owner uploaded synthetic PDF');
+  await goto('/upload');
+  await attach('input[type=file]', 'Synthetic-policy');
+  await button('Upload Document');
+  await expectText('Exact duplicate');
+  await button('Skip upload');
+  await expectText('1 skipped');
+  await report('Exact match and skip');
+  await goto('/upload');
+  const choose = async (selector, files) => {
+    const input = await wait(() => select(selector), selector),
+      w = frame.contentWindow;
+    const dt = new w.DataTransfer();
+    files.forEach((f) => dt.items.add(new w.File([f], f.name, { type: f.type })));
+    input.files = dt.files;
+    input.dispatchEvent(new w.Event('change', { bubbles: true }));
+    await sleep(100);
+  };
+  const batch = new File(['%PDF-1.7\\nBatch'], 'Batch.pdf', { type: 'application/pdf' });
+  await choose('input[type=file]', [
+    batch,
+    new File([batch], 'Renamed.pdf', { type: batch.type }),
+    new File(['bad'], 'invalid.txt', { type: 'text/plain' }),
+  ]);
+  await button('Upload queued files');
+  await expectText('Review exact duplicate');
+  await button('Skip all matches');
+  await expectText('1 completed · 1 failed · 1 skipped');
+  await report('Concurrent batch with one invalid file and duplicate');
+  await goto('/upload?scan=1');
+  const canvas = document.createElement('canvas');
+  canvas.width = 500;
+  canvas.height = 400;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#233044';
+  ctx.fillRect(0, 0, 500, 400);
+  ctx.fillStyle = '#ececec';
+  ctx.beginPath();
+  ctx.moveTo(44, 45);
+  ctx.lineTo(453, 24);
+  ctx.lineTo(426, 351);
+  ctx.lineTo(61, 370);
+  ctx.fill();
+  ctx.fillStyle = '#343434';
+  for (let i = 0; i < 10; i++) ctx.fillRect(105, 100 + i * 20, 90 + (i % 4) * 50, 7);
+  const sample = new File([await new Promise((resolve) => canvas.toBlob(resolve))], 'sample.png', {
+    type: 'image/png',
+  });
+  const scanInput = '[aria-label="Import scan images"]';
+  await choose(scanInput, [sample]);
+  await expectText('Document detected');
+  const handle = select('[aria-label^="Corner 1"]');
+  handle.dispatchEvent(
+    new frame.contentWindow.KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }),
+  );
+  await button('Rotate right');
+  await button('Apply crop');
+  await expectText('Edit page 1');
+  await choose(scanInput, [sample]);
+  await button('Apply crop');
+  await expectText('Edit page 2');
+  await button('Earlier');
+  await button('Generate PDF');
+  await button('Add to upload queue');
+  await button('Check duplicates');
+  await expectText('No match found');
+  await button('Upload Document');
+  await expectText('Version 1');
+  await report('Scanner import, crop, rotation, reorder, PDF, duplicate check and saved version');
   await goto('/family');
   await button('Invite Family Member');
   await field('[role=dialog] input[type=email]', 'recipient@example.test');
@@ -211,6 +281,9 @@ try {
   for (const width of [1366, 768, 375]) {
     frame.width = width;
     for (const [route, title] of [
+      ['/upload', 'Choose files or drop them here'],
+      ['/duplicates', 'Duplicate documents'],
+      ['/upload?scan=1', 'Open camera'],
       [path, 'Version 3'],
       ['/bin', 'No matching deleted documents'],
       ['/reminders', '90 days notice'],
