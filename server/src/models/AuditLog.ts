@@ -58,6 +58,7 @@ const auditLogSchema = new Schema<IAuditLog>(
   }
 );
 
+auditLogSchema.index({documentId:1,createdAt:-1});
 auditLogSchema.index({ userId: 1, createdAt: -1 });
 auditLogSchema.index({ action: 1, createdAt: -1 });
 auditLogSchema.index({ workspaceId: 1, createdAt: -1 });
