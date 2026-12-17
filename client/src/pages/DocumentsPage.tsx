@@ -243,7 +243,8 @@ export const DocumentsPage: React.FC = () => {
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <Link className="text-sm font-semibold text-emerald-800" to={'/upload?scan=1'+(currentFolderId?'&folderId='+currentFolderId:'')}>Scan document</Link>
           <Button
             variant="outline"
             size="sm"
