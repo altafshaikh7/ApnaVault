@@ -97,3 +97,27 @@ The original 80 one-file commits on `main` were preserved. The browser test fail
 2. In the existing Supabase project, open **Project Settings → API** and verify its Project URL matches `SUPABASE_URL`. Confirm the project is active and the bucket `apnavault-documents` exists with **Public bucket disabled**. Do not make it public. Resolve the host's DNS/HTTPS connectivity first; then run service verification and `npm.cmd run test:integration:supabase -w server`. The smoke test uses a unique synthetic PDF, verifies its signed download and removes only that test object.
 3. In Resend, create a current API key with sending access and place it directly in the server's secret environment as `RESEND_API_KEY`; do not paste it into chat or source. Verify an owned sender domain under **Domains**, publish the exact DNS records Resend provides, and set `EMAIL_FROM` to an address on that verified domain. Set `EMAIL_PROVIDER=resend` and a controlled `VAULT_TEST_RECIPIENT`, then run `npm.cmd run verify:services -w server -- --send-test`. Confirm provider acceptance and delivery in the Resend event log and inbox/spam.
 4. With staging access, restore a matched database/bucket backup into an isolated clone, verify it, rehearse migration and rollback there, and confirm every old API/deletion worker is drained before any cutover. No production cutover or push is authorized until these gates pass.
+
+## ApnaVault 2.1 local verification
+
+Tests used synthetic images and documents. API exercises used an isolated MongoDB replica set and a private storage test double. The storage double does not establish real provider behaviour.
+
+| Check | Baseline | Latest observed result |
+|---|---|---|
+| npm.cmd run type-check | Pass | Pass for server and client |
+| npm.cmd run lint -w client | Pass | Pass. No server lint script |
+| npm.cmd test | 155 passed | 164 passed in 16 files |
+| npm.cmd test -w client | 5 passed | 20 passed in 8 files |
+| npm.cmd run build | Pass | Vite and server tsc passed |
+| npm.cmd run test:contracts | — | Pass including scan PDF, preview and download byte equality, replay, exact and visual checks, versions, permissions and storage accounting |
+| npm.cmd run test:staging | — | Pass. No changes on dry run, two applies, retained tombstone, 30-day recovery and schedule |
+| npm.cmd run test:browser | — | Failed before assertions. Local HTTP probe 200, Chrome exited 4294930433 |
+| npm.cmd run verify:services -w server | — | Failed MongoDB ping/topology and private bucket checks. Mail credential format failed. Delivery skipped |
+
+**184 tests passed** across the two Vitest suites. The standalone scripts are recorded separately. Additional coverage includes duplicate owner isolation, forged checksum rejection, CSRF, blank images, quota contention, full-vault decisions, idempotent retries, backfill mismatch refusal, cancellation during a transfer, queue partial success, manual polygon validity, transformed synthetic rasters, JPEG PDF offsets, local OCR fallback and camera cleanup. No real identity documents were used.
+
+Production entry JS changed from 441.46 to 462.56 kB and from 122.67 to 130.05 kB gzip. CSS changed from 41.89 to 43.84 kB. The separate scanner chunk is 22.43 kB (9.02 gzip), with a 2.13 kB worker. No real-device frame rate or peak memory measurements are available.
+
+Browser alternatives also failed before functional verification. Edge exited 0 without completing the harness, Chromium headless shell exited 2147483651, the in-app browser reported ERR_CONNECTION_REFUSED and native Chrome reported ERR_CONNECTION_TIMED_OUT. The external harness timed out. No 1366, 768 or 375 pixel layout, physical camera, torch or device OCR pass is claimed. The synthetic browser script covers a subset of workflows A–D. Exercise all remaining manual steps on a working browser, including metadata overrides, active transfer interruption, retry, preview and download.
+
+A disposable clean npm ci attempt with the default offline cache lacked undici-types 6.21.0. A retry with the user npm cache encountered EPERM creating a workspace symlink. The existing installation with integrity-checked cached sharp supported the builds and tests. Reproduce the clean install on the target before release. No live storage write, mail delivery, external migration, backup restore, production worker check or deployment was performed.
