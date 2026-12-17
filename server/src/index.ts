@@ -7,15 +7,15 @@ import { ReminderService } from './services/reminderService.js';
 
 async function bootstrap(): Promise<void> {
   // Connect to database
-  await connectDatabase();
+  if (!await connectDatabase(env.MONGODB_URI)) throw new Error('Database unavailable. Workers not started.');
 
   const deletionReconciliationTimer = setInterval(() => {
-    void DocumentService.reconcilePendingDeletions();
+    void DocumentService.reconcilePendingDeletions().catch(()=>console.error('Cleanup unavailable'));
   }, 60_000);
   deletionReconciliationTimer.unref();
 
   const reminderCheckTimer = setInterval(() => {
-    void ReminderService.checkAndGenerateReminders();
+    void ReminderService.checkAndGenerateReminders().catch(()=>console.error('Reminder worker unavailable'));
   }, 60_000);
   reminderCheckTimer.unref();
 
@@ -58,4 +58,4 @@ async function bootstrap(): Promise<void> {
   });
 }
 
-void bootstrap();
+void bootstrap().catch(()=>{console.error('[Server] Startup failed'); process.exitCode=1});
