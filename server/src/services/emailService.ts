@@ -1,6 +1,14 @@
 import { Resend } from 'resend';
 import { env } from '../config/env.js';
 
+export function escapeMail(value: string) {
+  return value
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;');
+}
+
 export interface EmailDeliveryResult {
   delivered: boolean;
   messageId?: string;
@@ -11,17 +19,55 @@ export class EmailService {
   private static resendClient: Resend | null = null;
 
   public static isConfigured(): boolean {
-    if (env.EMAIL_PROVIDER === 'resend' && Boolean(env.RESEND_API_KEY)) {
+    if (env.EMAIL_PROVIDER === 'resend' && /^re_\S+$/.test(env.RESEND_API_KEY?.trim() ?? '')) {
       return true;
     }
     return false;
   }
 
   private static getResend(): Resend | null {
-    if (!this.resendClient && env.EMAIL_PROVIDER === 'resend' && env.RESEND_API_KEY) {
+    if (!this.resendClient && this.isConfigured() && env.RESEND_API_KEY) {
       this.resendClient = new Resend(env.RESEND_API_KEY);
     }
     return this.resendClient;
+  }
+
+  static async expiry(
+    to: string,
+    name: string,
+    title: string,
+    category: string,
+    date: string,
+    days: number,
+    key: string,
+  ) {
+    const client = this.getResend();
+    if (!client) throw new Error('Email unavailable');
+    const safe = (str: string) =>
+      escapeMail(str.replace(/\b[A-Z]{5}\d{4}[A-Z]\b|(?:\d[ -]?){4,}/gi, '[hidden]'));
+    const result = await client.emails.send(
+      {
+        from: env.EMAIL_FROM,
+        to: [to],
+        subject: 'ApnaVault renewal reminder',
+        html:
+          '<div style="max-width:540px;margin:auto;font:16px/1.6 sans-serif;color:#0f172a"><h2>Renewal reminder</h2><p>Hello ' +
+          safe(name) +
+          ',</p><p>' +
+          safe(title) +
+          ' (' +
+          safe(category) +
+          ') expires ' +
+          escapeMail(date) +
+          ' - ' +
+          days +
+          ' days remaining.</p><p>Please renew and update your document.</p><a href="' +
+          escapeMail(env.FRONTEND_URL) +
+          '/reminders">Open ApnaVault</a></div>',
+      },
+      { idempotencyKey: key },
+    );
+    if (result.error || !result.data?.id) throw new Error('Email rejected');
   }
 
   private static maskEmail(email: string): string {
@@ -35,13 +81,15 @@ export class EmailService {
   public static async sendVerificationEmail(
     to: string,
     name: string,
-    rawToken: string
+    rawToken: string,
   ): Promise<EmailDeliveryResult> {
     const masked = this.maskEmail(to);
 
     if (!this.isConfigured()) {
       if (env.NODE_ENV !== 'test') {
-        console.warn(`[EmailService] Email provider unconfigured. Verification email delivery skipped for: ${masked}`);
+        console.warn(
+          `[EmailService] Email provider unconfigured. Verification email delivery skipped for: ${masked}`,
+        );
       }
       return {
         delivered: false,
@@ -64,7 +112,7 @@ export class EmailService {
         html: `
           <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 560px; margin: 0 auto; padding: 24px;">
             <h2 style="color: #0f172a; margin-bottom: 8px;">Verify your ApnaVault Account</h2>
-            <p style="color: #475569; font-size: 14px;">Namaste ${name},</p>
+            <p style="color: #475569; font-size: 14px;">Namaste ${escapeMail(name)},</p>
             <p style="color: #475569; font-size: 14px; line-height: 1.5;">
               Thank you for setting up your family document vault. Please verify your email address by clicking the button below:
             </p>
@@ -79,29 +127,32 @@ export class EmailService {
       });
 
       if (response.error) {
-        console.error(`[EmailService] Failed to deliver verification email to ${masked}:`, response.error.message);
-        return { delivered: false, reason: response.error.message };
+        console.error(`[EmailService] Failed to deliver verification email to ${masked}:`);
+        return { delivered: false, reason: 'EMAIL_REJECTED' };
       }
 
-      console.log(`[EmailService] Verification email sent to ${masked}. Message ID: ${response.data?.id}`);
+      console.log(
+        `[EmailService] Verification email sent to ${masked}. Message ID: ${response.data?.id}`,
+      );
       return { delivered: true, messageId: response.data?.id };
     } catch (error: unknown) {
-      const msg = error instanceof Error ? error.message : String(error);
-      console.error(`[EmailService] Unexpected error sending verification email to ${masked}:`, msg);
-      return { delivered: false, reason: msg };
+      console.error(`[EmailService] Unexpected error sending verification email to ${masked}:`);
+      return { delivered: false, reason: 'EMAIL_UNAVAILABLE' };
     }
   }
 
   public static async sendPasswordResetEmail(
     to: string,
     name: string,
-    rawToken: string
+    rawToken: string,
   ): Promise<EmailDeliveryResult> {
     const masked = this.maskEmail(to);
 
     if (!this.isConfigured()) {
       if (env.NODE_ENV !== 'test') {
-        console.warn(`[EmailService] Email provider unconfigured. Password reset delivery skipped for: ${masked}`);
+        console.warn(
+          `[EmailService] Email provider unconfigured. Password reset delivery skipped for: ${masked}`,
+        );
       }
       return {
         delivered: false,
@@ -124,7 +175,7 @@ export class EmailService {
         html: `
           <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 560px; margin: 0 auto; padding: 24px;">
             <h2 style="color: #0f172a; margin-bottom: 8px;">Reset your ApnaVault Password</h2>
-            <p style="color: #475569; font-size: 14px;">Namaste ${name},</p>
+            <p style="color: #475569; font-size: 14px;">Namaste ${escapeMail(name)},</p>
             <p style="color: #475569; font-size: 14px; line-height: 1.5;">
               We received a request to reset the password for your ApnaVault account. Click the button below to choose a new password:
             </p>
@@ -139,16 +190,17 @@ export class EmailService {
       });
 
       if (response.error) {
-        console.error(`[EmailService] Failed to deliver password reset to ${masked}:`, response.error.message);
-        return { delivered: false, reason: response.error.message };
+        console.error(`[EmailService] Failed to deliver password reset to ${masked}:`);
+        return { delivered: false, reason: 'EMAIL_REJECTED' };
       }
 
-      console.log(`[EmailService] Password reset email sent to ${masked}. Message ID: ${response.data?.id}`);
+      console.log(
+        `[EmailService] Password reset email sent to ${masked}. Message ID: ${response.data?.id}`,
+      );
       return { delivered: true, messageId: response.data?.id };
     } catch (error: unknown) {
-      const msg = error instanceof Error ? error.message : String(error);
-      console.error(`[EmailService] Unexpected error sending password reset email to ${masked}:`, msg);
-      return { delivered: false, reason: msg };
+      console.error(`[EmailService] Unexpected error sending password reset email to ${masked}:`);
+      return { delivered: false, reason: 'EMAIL_UNAVAILABLE' };
     }
   }
 }
