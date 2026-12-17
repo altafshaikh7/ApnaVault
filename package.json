@@ -17,6 +17,9 @@
     "type-check:client": "npm run type-check --workspace=client",
     "type-check:server": "npm run type-check --workspace=server",
     "test": "npm run test:server",
+    "test:staging": "npm run build:server && node tests/staging.mjs",
+    "test:contracts": "npm run build:server && node tests/browser.mjs --contracts",
+    "test:browser": "npm run build:server && node tests/browser.mjs",
     "test:server": "npm run test --workspace=server"
   },
   "devDependencies": {
