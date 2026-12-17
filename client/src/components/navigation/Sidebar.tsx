@@ -2,7 +2,7 @@ import {useAuth} from '../../hooks/useAuth.js';
 import React from 'react';
 import { NavLink, Link } from 'react-router-dom';
 import {
-  Share2, Trash2, History, ListChecks,
+  ScanLine, Copy, Share2, Trash2, History, ListChecks,
   LayoutDashboard,
   Files,
   UploadCloud,
@@ -28,6 +28,8 @@ export const Sidebar: React.FC<SidebarProps> = ({ onClose }) => {
     { to: '/documents', label: 'Documents', icon: Files },
     { to:'/shared', label:'Shared Documents',icon:Share2 },
     { to: '/upload', label: 'Upload', icon: UploadCloud },
+    { to: '/upload?scan=1',label:'Scan document',icon:ScanLine },
+    { to: '/duplicates', label:'Duplicates',icon:Copy },
     { to: '/search', label: 'Search', icon: Search },
     { to: '/family', label: 'Family Workspace', icon: Users },
     { to: '/reminders', label: 'Reminders', icon: BellRing },
