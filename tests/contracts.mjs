@@ -1,3 +1,4 @@
+import sharp from 'sharp';
 import assert from 'node:assert/strict';
 import { build } from 'vite';
 import { pathToFileURL } from 'node:url';
@@ -13,6 +14,7 @@ export async function exercise(origin, scratch) {
       outDir,
       lib: {
         entry: {
+          pdf: 'client/src/scanner/pdf.ts',
           apiClient: 'client/src/services/apiClient.ts',
           documentApi: 'client/src/services/documentApi.ts',
           notificationApi: 'client/src/services/notificationApi.ts',
@@ -133,8 +135,55 @@ export async function exercise(origin, scratch) {
     await api.post('/vault/bin/' + id, { action: 'restore' });
     assert.equal((await item()).status, 'Uploaded');
     assert.equal((await days()).length, 6);
+    const { pdf } = await load('pdf');
+    const jpg = await sharp(
+      Buffer.from(
+        '<svg width="240" height="300"><rect width="240" height="300" fill="white"/><path d="M10 24h200M10 60h100M10 100h140M10 160h60M10 210h180M10 245h90" stroke="black" stroke-width="14"/></svg>',
+      ),
+    )
+      .jpeg()
+      .toBuffer();
+    const page = { image: new Blob([jpg], { type: 'image/jpeg' }), width: 240, height: 300 };
+    const scan = pdf([page, page], 'Letter');
+    const form = (blob, name) => {
+      const data = new FormData();
+      data.set('file', blob, name);
+      return data;
+    };
+    const before = (await docs.getDocumentStats()).storageUsedBytes;
+    const payload = form(scan, 'scan.pdf');
+    payload.set('title', 'Test scan');
+    payload.set('category', 'education');
+    payload.set('requestKey', crypto.randomUUID());
+    const scanned = (await api.post('/documents', payload)).data.document;
+    assert.equal((await api.post('/documents', payload)).data.document.id, scanned.id);
+    const match = async () => (await api.post('/documents/check', form(scan, 'renamed.pdf'))).data;
+    assert.equal((await match()).kind, 'Exact duplicate');
+    assert.equal((await docs.getDocumentStats()).storageUsedBytes, before + scan.size);
+    for (const url of [
+      (await docs.getDocumentPreview(scanned.id)).url,
+      await docs.getDocumentDownloadUrl(scanned.id),
+    ]) {
+      const response = await fetch(url);
+      assert.equal(response.status, 200);
+      assert.deepEqual(await response.arrayBuffer(), await scan.arrayBuffer());
+    }
+    const variant = form(page.image, 'page.jpg');
+    const near = (await api.post('/documents/check', variant)).data;
+    assert.equal(near.existing.id, scanned.id);
+    assert.equal(near.bits, 0);
+    assert.equal(near.kind, 'Possible duplicate');
+    variant.set('requestKey', crypto.randomUUID());
+    await api.post('/vault/versions/' + scanned.id, variant);
+    assert.equal((await get('/vault/versions/' + scanned.id)).length, 2);
+    assert.equal((await docs.getDocumentStats()).storageUsedBytes, before + scan.size + jpg.length);
+    console.log(
+      'PASS scan PDF creation, replay, exact check, preview/download bytes, JPEG match, version and quota',
+    );
     await share('revoke');
     await switchTo('recipient');
+    assert.equal((await match()).kind, 'Unique document');
+    await assert.rejects(docs.getDocumentDownloadUrl(scanned.id), /not found/i);
     await assert.rejects(docs.getDocumentDownloadUrl(id), /not found/i);
     assert.deepEqual(await get('/vault/shared'), []);
     assert.deepEqual((await get('/vault/activity?document=' + id)).events, []);
