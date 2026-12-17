@@ -15,7 +15,7 @@ export interface IUser extends MongooseDocument {
   appAlerts:boolean;
   intervals:number[];
   timezone: string;
-  pendingUploads?:{key:string,size:number,started:Date}[];
+  pendingUploads?:{key:string,size:number,started:Date,checksum?:string,requestKey?:string}[];
   storageUsedBytes: number;
   storageQuotaBytes: number;
   isDeleted: boolean;
@@ -55,7 +55,7 @@ const userSchema = new Schema<IUser>({
   appAlerts:{type:Boolean,default:true},
   intervals:{type:[Number],default:[90,60,30,15,7,0]},
   timezone: { type: String, default: 'Asia/Kolkata' },
-  pendingUploads:{type:[{_id:false,key:String,size:Number,started:Date}],select:false,default:undefined},
+  pendingUploads:{type:[{_id:false,key:String,size:Number,started:Date,checksum:String,requestKey:String}],select:false,default:undefined},
   storageUsedBytes: { type: Number, default: 0, min: 0 },
   storageQuotaBytes: { type: Number, default: env.APP_STORAGE_QUOTA_BYTES },
   isDeleted: { type: Boolean, default: false, index: true },
