@@ -117,7 +117,7 @@ export class DocumentController {
   public static async get(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
       const {doc,level} = await authorize(getOwnerId(req), getDocumentId(req));
-      sendSuccess(res, { document: {...toDocumentDto(doc),level,folderId:level==='owner'?doc.folderId:null} }, 'Document retrieved');
+      sendSuccess(res, { document: {...toDocumentDto(doc),level,profileId:level==='owner'?doc.profileId:undefined,folderId:level==='owner'?doc.folderId:null} }, 'Document retrieved');
     } catch (error) {
       next(error);
     }
