@@ -1,3 +1,4 @@
+import { authorize } from '../services/access.js';
 import type { Request, Response, NextFunction } from 'express';
 import { Types } from 'mongoose';
 import { sendSuccess } from '../utils/apiResponse.js';
@@ -17,7 +18,7 @@ function getDocumentId(req: Request): string {
   return id;
 }
 
-function toDocumentDto(document: IDocument) {
+export function toDocumentDto(document: IDocument) {
   return {
     id: document._id.toString(),
     title: document.title,
@@ -30,6 +31,7 @@ function toDocumentDto(document: IDocument) {
     fileChecksum: document.fileChecksum,
     issueDate: document.issueDate?.toISOString(),
     expiryDate: document.expiryDate?.toISOString(),
+    renewalDate: document.renewalDate?.toISOString(),
     folderId: document.folderId ? document.folderId.toString() : null,
     isArchived: document.isArchived,
     createdAt: document.createdAt.toISOString(),
@@ -114,8 +116,8 @@ export class DocumentController {
 
   public static async get(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      const document = await DocumentService.get(getOwnerId(req), getDocumentId(req));
-      sendSuccess(res, { document: toDocumentDto(document) }, 'Document retrieved');
+      const {doc,level} = await authorize(getOwnerId(req), getDocumentId(req));
+      sendSuccess(res, { document: {...toDocumentDto(doc),level,folderId:level==='owner'?doc.folderId:null} }, 'Document retrieved');
     } catch (error) {
       next(error);
     }
