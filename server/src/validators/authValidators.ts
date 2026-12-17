@@ -61,5 +61,5 @@ export const resetPasswordSchema = z.object({
 export const profileUpdateSchema = z.object({
   name: z.string().trim().min(2, 'Name must be at least 2 characters long').max(100, 'Name cannot exceed 100 characters').optional(),
   phone: z.string().trim().optional(),
-  timezone: z.string().trim().optional(),
+  timezone: z.string().trim().max(80).refine(v=>{try{new Intl.DateTimeFormat('en',{timeZone:v});return true}catch{return false}}).optional(),
 }).strict();
