@@ -20,6 +20,7 @@ export const DOCUMENT_CATEGORIES: { id: DocumentCategory; label: string; descrip
 ];
 
 export interface DocumentItem {
+  profileId?:string;
   level?:'owner'|'view'|'edit';
   id: string;
   title: string;
