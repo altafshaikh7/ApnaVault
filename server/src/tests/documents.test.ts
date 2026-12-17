@@ -1,3 +1,4 @@
+import { backfill } from '../services/backfill.js';
 import { vi } from 'vitest';
 import request from 'supertest';
 import mongoose, { Types } from 'mongoose';
@@ -116,6 +117,131 @@ beforeEach(async () => {
   await Promise.all([User.deleteMany({}), Session.deleteMany({}), DocumentModel.deleteMany({})]);
   mockGetSupabaseClient.mockReset();
   setStorageClient();
+});
+
+import sharp from 'sharp';
+import { fingerprint, distance } from '../services/fingerprint.js';
+
+describe('Personal duplicate checks', () => {
+  const send = (cookie: string, key = crypto.randomUUID(), confirmMatch = '', bytes = pdfBuffer) =>
+    request(app)
+      .post('/api/v1/documents')
+      .set('Cookie', cookie)
+      .set('X-CSRF-Token', 'test-csrf')
+      .field('category', 'other')
+      .field('title', 'Copy')
+      .field('requestKey', key)
+      .field(confirmMatch ? { confirmMatch } : {})
+      .attach('file', bytes, 'renamed.pdf');
+  const groups = (cookie: string) =>
+    request(app).get('/api/v1/documents/duplicates').set('Cookie', cookie);
+  it('replays a key once, isolates owners and requires explicit approval for another copy', async () => {
+    const { cookie, user } = await createAuthenticatedUser(),
+      other = await createAuthenticatedUser();
+    const key = crypto.randomUUID();
+    const id = (await send(cookie, key).expect(201)).body.data.document.id;
+    expect((await send(cookie, key).expect(201)).body.data.document.id).toBe(id);
+    await send(cookie, key, '', Buffer.from('%PDF-different')).expect(409);
+    const match = (await uploadRequest(cookie).expect(409)).body.error.details;
+    expect(match.existing.id).toBe(id);
+    expect(JSON.stringify(match)).not.toContain('storageKey');
+    expect(uploadObject).toHaveBeenCalledTimes(1);
+    await send(other.cookie).expect(201);
+    await send(cookie, crypto.randomUUID(), id).expect(201);
+    expect((await groups(cookie)).body.data.groups[0].potential).toBe(pdfBuffer.length);
+    expect((await groups(other.cookie)).body.data.groups).toEqual([]);
+    expect((await User.findById(user.id))?.storageUsedBytes).toBe(pdfBuffer.length * 2);
+  });
+  it('offers recovery without restoring a deleted document or charging twice', async () => {
+    const { user, cookie } = await createAuthenticatedUser();
+    const id = (await uploadRequest(cookie)).body.data.document.id;
+    await DocumentService.delete(user._id, id);
+    expect((await send(cookie).expect(409)).body.error.details.existing.inBin).toBe(true);
+    expect((await DocumentModel.findById(id))?.isDeleted).toBe(true);
+    expect((await User.findById(user.id))?.storageUsedBytes).toBe(pdfBuffer.length);
+  });
+  it('shows a match at full quota but refuses an extra copy', async () => {
+    const { cookie } = await createAuthenticatedUser(pdfBuffer.length);
+    const id = (await send(cookie).expect(201)).body.data.document.id;
+    expect((await send(cookie).expect(409)).body.error.details.existing.id).toBe(id);
+    await send(cookie, crypto.randomUUID(), id).expect(413);
+    expect(uploadObject).toHaveBeenCalledTimes(1);
+  });
+  it('serializes concurrent identical uploads with sufficient quota', async () => {
+    const { cookie } = await createAuthenticatedUser();
+    const responses = await Promise.all([send(cookie), send(cookie)]);
+    expect(responses.map((r) => r.status).sort()).toEqual([201, 409]);
+    expect(uploadObject).toHaveBeenCalledTimes(1);
+  });
+  it('rejects invalid profile and folder before storage', async () => {
+    const { cookie } = await createAuthenticatedUser();
+    for (const name of ['folderId', 'profileId'])
+      await request(app)
+        .post('/api/v1/documents')
+        .set('Cookie', cookie)
+        .set('X-CSRF-Token', 'test-csrf')
+        .field('category', 'other')
+        .field('title', 'File')
+        .field(name, new Types.ObjectId().toString())
+        .attach('file', pdfBuffer, 'a.pdf')
+        .expect(404);
+    expect(uploadObject).not.toHaveBeenCalled();
+  });
+  it('does not suggest low-information matches and never trusts a supplied checksum', async () => {
+    const { cookie } = await createAuthenticatedUser();
+    const original = (await uploadRequest(cookie).expect(201)).body.data.document;
+    const blank = await sharp({ create: { width: 200, height: 200, channels: 3, background: 'white' } })
+      .png()
+      .toBuffer();
+    expect((await fingerprint(blank, 'image/png')).bands).toEqual([]);
+    const check = await request(app)
+      .post('/api/v1/documents/check')
+      .set('Cookie', cookie)
+      .set('X-CSRF-Token', 'test-csrf')
+      .field('fileChecksum', original.fileChecksum)
+      .attach('file', Buffer.from('%PDF-1.7 another file'), 'identity.pdf')
+      .expect(200);
+    expect(check.body.data.kind).toBe('Unique document');
+    await request(app).get('/api/v1/documents/duplicates').expect(401);
+    await request(app)
+      .post('/api/v1/documents/check')
+      .set('Cookie', cookie)
+      .attach('file', pdfBuffer, 'test.pdf')
+      .expect(403);
+  });
+  it('compares rotated and recompressed scans without equating their bytes', async () => {
+    const original = await sharp(
+      Buffer.from(
+        '<svg width="240" height="300"><rect width="240" height="300" fill="white"/><path d="M10 24h200M10 60h100M10 100h140M10 160h60M10 210h180M10 245h90" stroke="black" stroke-width="14"/></svg>',
+      ),
+    )
+      .png()
+      .toBuffer();
+    const variant = await sharp(original).resize(128).rotate(90).jpeg().toBuffer();
+    const a = await fingerprint(original, 'image/png'),
+      b = await fingerprint(variant, 'image/jpeg');
+    expect(a.fileChecksum).not.toBe(b.fileChecksum);
+    expect(distance(a.visual, b.visual)).toBeLessThanOrEqual(10);
+    const { cookie } = await createAuthenticatedUser();
+    await request(app)
+      .post('/api/v1/documents')
+      .set('Cookie', cookie)
+      .set('X-CSRF-Token', 'test-csrf')
+      .field('category', 'other')
+      .field('title', 'Original')
+      .attach('file', original, 'example.png')
+      .expect(201);
+    const r = await request(app)
+      .post('/api/v1/documents/check')
+      .set('Cookie', cookie)
+      .set('X-CSRF-Token', 'test-csrf')
+      .attach('file', variant, 'example.jpg')
+      .expect(200);
+    expect(r.body.data.bits).toBeLessThanOrEqual(10);
+    await expect(fingerprint(Buffer.from([255, 216, 255]), 'image/jpeg')).rejects.toThrow(
+      'Invalid image',
+    );
+  });
 });
 
 describe('Document file validation', () => {
@@ -365,7 +491,7 @@ describe('Document API', () => {
     const { user, cookie } = await createAuthenticatedUser(pdfBuffer.length);
     const [first, second] = await Promise.all([
       uploadRequest(cookie, 'first.pdf'),
-      uploadRequest(cookie, 'second.pdf'),
+      uploadRequest(cookie, 'second.pdf', Buffer.from('%PDF-1.7\nother test document')),
     ]);
 
     expect([first.status, second.status].sort()).toEqual([201, 413]);
@@ -642,6 +768,47 @@ async function family() {
     a.put('vault/share/' + id).send({ recipient: recipient.user.id, workspaceId, permission });
   return { owner, recipient, a, b, id, grant, workspaceId: inv.workspaceId };
 }
+it('counts without downloading, checks stored bytes and backfills a legacy document once', async () => {
+  const { id } = await family();
+  const original = await DocumentModel.findById(id);
+  await DocumentModel.updateOne({ _id: id }, { $unset: { fingerprintedAt: 1 } });
+  const bad = Buffer.from(pdfBuffer);
+  bad[bad.length - 1] ^= 1;
+  const download = vi
+    .fn()
+    .mockResolvedValueOnce({ data: new Blob([new Uint8Array(bad)]) })
+    .mockResolvedValue({ data: new Blob([new Uint8Array(pdfBuffer)]) });
+  storageClient.storage.from.mockReturnValue({ download });
+  expect(await backfill()).toEqual({ pending: 1, changed: 0, failed: 0 });
+  expect(download).not.toHaveBeenCalled();
+  expect(await backfill(true)).toEqual({ pending: 1, changed: 0, failed: 1 });
+  expect(await backfill(true)).toEqual({ pending: 1, changed: 1, failed: 0 });
+  expect(await backfill(true)).toEqual({ pending: 0, changed: 0, failed: 0 });
+  expect(download).toHaveBeenCalledTimes(2);
+  const updated = await DocumentModel.findById(id);
+  expect(updated?.fileChecksum).toBe(original?.fileChecksum);
+  expect(updated?.versions).toHaveLength(1);
+});
+
+it('replays a version retry without another storage charge and rejects key reuse', async () => {
+  const { a, id, owner } = await family();
+  const key = crypto.randomUUID();
+  const revision = Buffer.from('%PDF-1.7 revision');
+  const replace = (bytes: Buffer) =>
+    a
+      .post('vault/versions/' + id)
+      .field('requestKey', key)
+      .attach('file', bytes, 'update.pdf');
+  await replace(revision).expect(200);
+  await replace(revision).expect(200);
+  await replace(pdfBuffer).expect(409);
+  expect((await DocumentModel.findById(id))?.versions).toHaveLength(2);
+  expect((await User.findById(owner.user.id))?.storageUsedBytes).toBe(
+    pdfBuffer.length + revision.length,
+  );
+  expect(uploadObject).toHaveBeenCalledTimes(2);
+});
+
 const metadata = {
   title: 'Renewed policy',
   category: 'insurance',
@@ -768,14 +935,17 @@ describe('Vault lifecycle', () => {
     expect(await active()).toBe(6);
     await a.delete('documents/' + id).expect(200);
     const binned = await DocumentModel.findById(id);
-    expect(binned!.purgeAt!.getTime()-binned!.deletedAt!.getTime()).toBe(30*86400000);
+    expect(binned!.purgeAt!.getTime() - binned!.deletedAt!.getTime()).toBe(30 * 86400000);
     // Exact selector from the previous worker at 20e9f42
-    expect(await DocumentModel.countDocuments({isPersonal:true,isDeleted:true})).toBe(0);
-    await DocumentModel.updateOne({ _id: id }, { purgeAt: new Date(0),purging:true,deletedAt:new Date(Date.now()-30*86400000+60000) });
+    expect(await DocumentModel.countDocuments({ isPersonal: true, isDeleted: true })).toBe(0);
+    await DocumentModel.updateOne(
+      { _id: id },
+      { purgeAt: new Date(0), purging: true, deletedAt: new Date(Date.now() - 30 * 86400000 + 60000) },
+    );
     await DocumentService.reconcilePendingDeletions();
     expect(removeObject).not.toHaveBeenCalled();
     expect(await DocumentModel.findById(id)).not.toBeNull();
-    await DocumentModel.updateOne({_id:id},{deletedAt:new Date(Date.now()-30*86400000)});
+    await DocumentModel.updateOne({ _id: id }, { deletedAt: new Date(Date.now() - 30 * 86400000) });
     await DocumentService.reconcilePendingDeletions();
     expect(await DocumentModel.findById(id)).toBeNull();
     expect(await Reminder.countDocuments({ documentId: id })).toBe(0);
