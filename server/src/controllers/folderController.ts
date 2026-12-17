@@ -55,6 +55,7 @@ export class FolderController {
       const parentIdQuery = req.query.parentId;
       const filter: Record<string, any> = {
         workspaceId,
+        ownerId: userId,
         isDeleted: false,
       };
 
@@ -71,7 +72,7 @@ export class FolderController {
       const counts = await DocumentModel.aggregate([
         {
           $match: {
-            folderId: { $in: folderIds },
+            folderId: { $in: folderIds }, ownerId: userId, isArchived: false,
             isDeleted: false,
           },
         },
@@ -100,7 +101,7 @@ export class FolderController {
       const workspaceId = await resolveWorkspaceId(userId);
       const { name, parentId } = req.body as { name: string; parentId?: string | null };
 
-      const trimmedName = (name || '').trim();
+      const trimmedName = typeof name === 'string' ? name.trim() : '';
       if (!trimmedName || trimmedName.length < 1 || trimmedName.length > 100) {
         return next(new AppError('Folder name must be between 1 and 100 characters', 400));
       }
@@ -117,6 +118,7 @@ export class FolderController {
         const parentFolder = await Folder.findOne({
           _id: parentId,
           workspaceId,
+          ownerId: userId,
           isDeleted: false,
         });
         if (!parentFolder) {
@@ -128,6 +130,7 @@ export class FolderController {
       // Check for duplicate folder name in the same parent
       const existing = await Folder.findOne({
         workspaceId,
+        ownerId: userId,
         parentId: parentObjectId,
         name: trimmedName,
         isDeleted: false,
@@ -164,7 +167,7 @@ export class FolderController {
         return next(new AppError('Invalid folder ID', 400));
       }
 
-      const trimmedName = (name || '').trim();
+      const trimmedName = typeof name === 'string' ? name.trim() : '';
       if (!trimmedName || trimmedName.length < 1 || trimmedName.length > 100) {
         return next(new AppError('Folder name must be between 1 and 100 characters', 400));
       }
@@ -172,6 +175,7 @@ export class FolderController {
       const folder = await Folder.findOne({
         _id: folderId,
         workspaceId,
+        ownerId: userId,
         isDeleted: false,
       });
 
@@ -182,6 +186,7 @@ export class FolderController {
       const duplicate = await Folder.findOne({
         _id: { $ne: folder._id },
         workspaceId,
+        ownerId: userId,
         parentId: folder.parentId,
         name: trimmedName,
         isDeleted: false,
@@ -191,11 +196,12 @@ export class FolderController {
         return next(new AppError('A folder with this name already exists in this directory', 409));
       }
 
+      if (/[\\/]/.test(trimmedName)) throw new AppError('Invalid name',400);
       folder.name = trimmedName;
       await folder.save();
 
       const documentCount = await DocumentModel.countDocuments({
-        folderId: folder._id,
+        folderId: folder._id, ownerId: userId,
         isDeleted: false,
       });
 
@@ -218,6 +224,7 @@ export class FolderController {
       const folder = await Folder.findOne({
         _id: folderId,
         workspaceId,
+        ownerId: userId,
         isDeleted: false,
       });
 
@@ -225,21 +232,17 @@ export class FolderController {
         return next(new AppError('Folder not found', 404));
       }
 
-      // Move contained documents to parent or root so they are preserved
-      await DocumentModel.updateMany(
-        { folderId: folder._id },
-        { $set: { folderId: folder.parentId || null } }
-      );
-
-      // Move subfolders to parent or root
-      await Folder.updateMany(
-        { parentId: folder._id },
-        { $set: { parentId: folder.parentId || null } }
-      );
-
-      folder.isDeleted = true;
-      folder.deletedAt = new Date();
-      await folder.save();
+      await Folder.db.transaction(async session=>{
+        const claimed=await Folder.updateOne({_id:folder._id,ownerId:userId,isDeleted:false},
+          {isDeleted:true,deletedAt:new Date()},{session});
+        if(!claimed.modifiedCount)throw new AppError('Folder already removed',409);
+        await DocumentModel.updateMany(
+          {folderId:folder._id,ownerId:userId,isDeleted:false},
+          {$set:{folderId:folder.parentId||null},$inc:{__v:1}},{session});
+        await Folder.updateMany(
+          {parentId:folder._id,ownerId:userId,isDeleted:false},
+          {$set:{parentId:folder.parentId||null}},{session});
+      });
 
       sendSuccess(res, null, 'Folder deleted successfully');
     } catch (error) {
