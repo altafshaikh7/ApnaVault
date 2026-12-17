@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState,useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { apiClient } from '../services/apiClient.js';
 import { DOCUMENT_CATEGORIES, type DocumentItem } from '../types/document.js';
@@ -72,6 +72,7 @@ type Version = {
 export function DocumentTools({ doc, refresh }: { doc: DocumentItem; refresh: () => Promise<void> }) {
   const [params, set] = useSearchParams();
   const owner = doc.level === 'owner';
+  const key=useRef<string>('');
   const path = 'versions/' + doc.id;
   const { data, busy, feedback, run, ask } = useVault<Version[]>(path);
   const [preview, show] = useState('');
@@ -166,16 +167,19 @@ export function DocumentTools({ doc, refresh }: { doc: DocumentItem; refresh: ()
               e.preventDefault();
               const form = e.currentTarget;
               const body = new FormData(form);
+              key.current||=crypto.randomUUID();
+              body.set('requestKey',key.current);
               if (!body.get('expiryDate')) body.delete('expiryDate');
               void run(async () => {
                 await apiClient.post('/vault/' + path, body);
+                key.current='';
                 form.reset();
                 await refresh();
               }, 'New version saved');
             }}
           >
             <input
-              aria-label="Replacement file"
+              aria-label="Replacement file" onChange={()=>{key.current=""}}
               className={control}
               type="file"
               name="file"
