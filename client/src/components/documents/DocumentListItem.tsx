@@ -98,7 +98,8 @@ export const DocumentListItem: React.FC<DocumentListItemProps> = ({
                   window.location.href = `/documents/${document.id}`;
                 },
               },
-              ...(onMove
+              {id:'share',label:'Share',onClick:()=>{window.location.href='/documents/'+document.id+'?share=1'}},
+                ...(onMove
                 ? [
                     {
                       id: 'move',
