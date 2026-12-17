@@ -1,3 +1,5 @@
+import { bands, fingerprint } from './fingerprint.js';
+import { checkDecision } from './duplicates.js';
 import { AuditLog } from '../models/AuditLog.js';
 import { FamilyProfile } from '../models/FamilyProfile.js';
 import { authorize, audit, families } from './access.js';
@@ -24,6 +26,15 @@ import { sanitizeOriginalFilename, sha256Checksum } from '../utils/fileValidator
 import { syncSchedule } from './reminderService.js';
 
 export const metadataSchema = z.object({
+  requestKey: z.uuid().optional(),
+  confirmMatch: z
+    .string()
+    .regex(/^[0-9a-f]{24}$/)
+    .optional(),
+  profileId: z
+    .string()
+    .regex(/^[0-9a-f]{24}$/)
+    .optional(),
   title: z.string().trim().min(1).max(200),
   category: z.enum([
     'identity',
@@ -131,6 +142,7 @@ export function history(doc: IDocument): Version[] {
     {
       number: 1,
       uploader: doc.ownerId,
+      visual: doc.visual,
       created: doc.createdAt,
       storageKey,
       originalFileName,
@@ -141,13 +153,21 @@ export function history(doc: IDocument): Version[] {
   ];
 }
 
-export async function storedFile(ownerId: Types.ObjectId, file: Express.Multer.File) {
-  await assertPrivateBucketAvailable();
+export async function storedFile(
+  ownerId: Types.ObjectId,
+  file: Express.Multer.File,
+  requestKey?: string,
+  decision?: { confirmMatch?: string },
+) {
+  const signature = await fingerprint(file.buffer, file.mimetype);
+  const checksum = signature.fileChecksum;
   const storageKey = createRandomStorageKey();
   const reserved = await User.findOneAndUpdate(
     {
       _id: ownerId,
       isDeleted: false,
+      'pendingUploads.checksum': { $ne: checksum },
+      ...(requestKey ? { 'pendingUploads.requestKey': { $ne: requestKey } } : {}),
       $expr: {
         $lte: [
           { $add: [{ $ifNull: ['$storageUsedBytes', 0] }, file.size] },
@@ -162,10 +182,36 @@ export async function storedFile(ownerId: Types.ObjectId, file: Express.Multer.F
     },
     {
       $inc: { storageUsedBytes: file.size },
-      $push: { pendingUploads: { key: storageKey, size: file.size, started: new Date() } },
+      $push: {
+        pendingUploads: { key: storageKey, checksum, requestKey, size: file.size, started: new Date() },
+      },
     },
   );
-  if (!reserved) throw new AppError('Storage quota exceeded', 413);
+  if (!reserved) {
+    // A full vault can still review or restore a match without writing bytes.
+    if (decision) await checkDecision(ownerId, signature, decision.confirmMatch);
+    const account = await User.findById(ownerId).select(
+      '+pendingUploads storageQuotaBytes storageUsedBytes',
+    );
+    if (
+      account &&
+      account.storageUsedBytes + file.size <=
+        Math.min(account.storageQuotaBytes, env.APP_STORAGE_QUOTA_BYTES)
+    )
+      throw new AppError('Another upload is processing. Retry after it finishes.', 409, { busy: true });
+    throw new AppError('Storage quota exceeded', 413);
+  }
+  // The owner reservation serializes checks with other uploads of these bytes.
+  // No storage write has happened yet, so just refund a rejected decision.
+  try {
+    if (requestKey && (await DocumentModel.exists({ ownerId, requestKeys: requestKey })))
+      throw new AppError('This request has already finished. Retry to refresh.', 409, { busy: true });
+    if (decision) await checkDecision(ownerId, signature, decision.confirmMatch);
+    await assertPrivateBucketAvailable();
+  } catch (e) {
+    await settleUpload(ownerId, storageKey, file.size, true);
+    throw e;
+  }
   try {
     await uploadToStorage(file.buffer, file.mimetype, storageKey);
     return {
@@ -173,7 +219,7 @@ export async function storedFile(ownerId: Types.ObjectId, file: Express.Multer.F
       originalFileName: sanitizeOriginalFilename(file.originalname),
       fileSize: file.size,
       mimeType: file.mimetype,
-      fileChecksum: sha256Checksum(file.buffer),
+      ...signature,
     };
   } catch (error) {
     await cleanupUpload(ownerId, file.size, storageKey);
@@ -183,16 +229,16 @@ export async function storedFile(ownerId: Types.ObjectId, file: Express.Multer.F
 
 // Keep recoverable files outside the v1 worker's {isPersonal:true,isDeleted:true}
 // selection. Only this explicit owner-scoped state can be restored or purged.
-export const personalBin = { isDeleted:true, isPersonal:false, binScope:'personal' } as const;
+export const personalBin = { isDeleted: true, isPersonal: false, binScope: 'personal' } as const;
 export const retentionMs = 30 * 86400000;
 
-function eligibleForCleanup(now:Date) {
+function eligibleForCleanup(now: Date) {
   return {
     ...personalBin,
-    $or:[
-      { purging:true, ownerPurgeRequestedAt:{$type:'date'} },
-      { deletedAt:{$lte:new Date(now.getTime()-retentionMs)}, purgeAt:{$lte:now} }
-    ]
+    $or: [
+      { purging: true, ownerPurgeRequestedAt: { $type: 'date' } },
+      { deletedAt: { $lte: new Date(now.getTime() - retentionMs) }, purgeAt: { $lte: now } },
+    ],
   };
 }
 
@@ -207,7 +253,8 @@ async function finalizeDeletion(
       const pendingDocument = await DocumentModel.findOne({
         _id: documentId,
         ownerId,
-        ...personalBin, purging:true,
+        ...personalBin,
+        purging: true,
       }).session(session);
       if (!pendingDocument) return;
 
@@ -234,7 +281,7 @@ async function finalizeDeletion(
       await DocumentPermission.deleteMany({ documentId }, { session });
       await Reminder.deleteMany({ documentId }, { session });
       const documentDelete = await DocumentModel.deleteOne(
-        { _id: documentId, ownerId, ...personalBin, purging:true },
+        { _id: documentId, ownerId, ...personalBin, purging: true },
         { session },
       );
       if (documentDelete.deletedCount !== 1) {
@@ -254,6 +301,28 @@ export class DocumentService {
   ): Promise<IDocument> {
     assertStorageConfigured();
     const metadata = parseMetadata(rawMetadata);
+    if (metadata.requestKey) {
+      const existing = await DocumentModel.findOne({ ownerId, requestKeys: metadata.requestKey });
+      if (existing) {
+        if (
+          existing.isDeleted ||
+          !existing.isPersonal ||
+          existing.versions[0]?.requestKey !== metadata.requestKey ||
+          existing.versions[0].fileChecksum !== sha256Checksum(file.buffer)
+        )
+          throw new AppError('Upload key has already been used', 409);
+        return existing;
+      }
+    }
+    if (
+      metadata.profileId &&
+      !(await FamilyProfile.exists({
+        _id: metadata.profileId,
+        ownerId,
+        workspaceId: { $in: (await families(ownerId)).map((g) => g._id) },
+      }))
+    )
+      throw new AppError('Profile not found', 404);
     const issueDate = parseDate(metadata.issueDate, 'issue date');
     const expiryDate = parseDate(metadata.expiryDate, 'expiry date');
     if (issueDate && expiryDate && issueDate > expiryDate)
@@ -268,10 +337,12 @@ export class DocumentService {
       targetFolderId = new Types.ObjectId(metadata.folderId);
     }
 
-    const content = await storedFile(ownerId, file);
+    const content = await storedFile(ownerId, file, metadata.requestKey, metadata);
     let doc;
     try {
       doc = await DocumentModel.create({
+        profileId: metadata.profileId,
+        requestKeys: metadata.requestKey ? [metadata.requestKey] : undefined,
         title: metadata.title,
         category: metadata.category,
         description: metadata.description,
@@ -280,7 +351,15 @@ export class DocumentService {
         folderId: targetFolderId,
         isPersonal: true,
         ...content,
-        versions: [{ ...content, uploader: ownerId, created: new Date(), number: 1 }],
+        versions: [
+          {
+            ...content,
+            requestKey: metadata.requestKey,
+            uploader: ownerId,
+            created: new Date(),
+            number: 1,
+          },
+        ],
         issueDate,
         expiryDate,
       });
@@ -494,10 +573,18 @@ export class DocumentService {
     const doc = await DocumentModel.findOneAndUpdate(
       filter,
       {
-        isDeleted: false, isPersonal:true,
+        isDeleted: false,
+        isPersonal: true,
         folderId,
         $inc: { __v: 1 },
-        $unset: { binScope:1, ownerPurgeRequestedAt:1, purging:1, deletedAt: 1, deletedBy: 1, purgeAt: 1 },
+        $unset: {
+          binScope: 1,
+          ownerPurgeRequestedAt: 1,
+          purging: 1,
+          deletedAt: 1,
+          deletedBy: 1,
+          purgeAt: 1,
+        },
       },
       { new: true },
     );
@@ -511,9 +598,9 @@ export class DocumentService {
       {
         _id: id,
         ownerId,
-        ...(automatic ? eligibleForCleanup(new Date()) : {...personalBin,purgeAt:{$type:'date'}}),
+        ...(automatic ? eligibleForCleanup(new Date()) : { ...personalBin, purgeAt: { $type: 'date' } }),
       },
-      { purging: true, ...(!automatic?{ownerPurgeRequestedAt:new Date()}:{}) },
+      { purging: true, ...(!automatic ? { ownerPurgeRequestedAt: new Date() } : {}) },
       { new: true },
     );
     if (!doc) throw new AppError('Not in recycle bin', 409);
@@ -548,7 +635,7 @@ export class DocumentService {
 export async function appendVersion(
   user: Types.ObjectId,
   id: string,
-  options: { notes?: string; expiryDate?: string; restore?: number },
+  options: { notes?: string; expiryDate?: string; restore?: number; requestKey?: string },
   file?: Express.Multer.File,
 ) {
   const mode = file ? 'edit' : 'owner';
@@ -556,15 +643,35 @@ export async function appendVersion(
   if (options.expiryDate && doc.issueDate && new Date(options.expiryDate) < doc.issueDate)
     throw new AppError('Expiry must follow issue date', 400);
   const versions = history(doc);
+  if (file && options.requestKey) {
+    const replay = versions.find((v) => v.requestKey === options.requestKey);
+    if (replay) {
+      if (
+        replay.number === 1 ||
+        !replay.uploader.equals(user) ||
+        replay.fileChecksum !== sha256Checksum(file.buffer)
+      )
+        throw new AppError('Upload key already used', 409);
+      return;
+    }
+  }
   const previous = versions.find((v) => v.number === options.restore);
   if (!file && !previous) throw new AppError('Version not found', 404);
   if (file && sha256Checksum(file.buffer) === doc.fileChecksum)
     throw new AppError('Identical to current version', 409);
-  const content = file ? await storedFile(doc.ownerId, file) : previous!;
+  const content = file ? await storedFile(doc.ownerId, file, options.requestKey) : previous!;
   const { storageKey, originalFileName, fileSize, mimeType, fileChecksum } = content;
-  const pointer = { storageKey, originalFileName, fileSize, mimeType, fileChecksum };
+  const pointer = {
+    visual: content.visual ?? [],
+    storageKey,
+    originalFileName,
+    fileSize,
+    mimeType,
+    fileChecksum,
+  };
   const version = {
     ...pointer,
+    requestKey: options.requestKey,
     number: versions.length + 1,
     created: new Date(),
     uploader: user,
@@ -578,6 +685,11 @@ export async function appendVersion(
       {
         $set: {
           ...pointer,
+          ...(options.requestKey
+            ? { requestKeys: [...(doc.requestKeys ?? []), options.requestKey] }
+            : {}),
+          bands: bands(pointer.visual),
+          fingerprintedAt: file || previous?.visual ? new Date() : null,
           versions: [...versions, version],
           ...(options.expiryDate
             ? { expiryDate: new Date(options.expiryDate), renewalDate: new Date() }
