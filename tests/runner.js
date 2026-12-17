@@ -1,0 +1,208 @@
+const report = (step, extra = {}) =>
+  fetch('/' + import.meta.url.split('?')[1], {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ step, ...extra }),
+  });
+const frame = document.querySelector('iframe');
+const doc = () => frame.contentDocument;
+const select = (s) => doc()?.querySelector(s);
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const find = (selector, label) =>
+  Array.from(doc()?.querySelectorAll(selector) || []).find(
+    (e) => e.getClientRects().length && !e.disabled && e.textContent.trim() === label,
+  );
+const wait = async (fn, description) => {
+  for (let i = 0; i < 120; i++) {
+    const value = fn();
+    if (value) return value;
+    await sleep(80);
+  }
+  throw Error('No match for ' + description);
+};
+const contains = (t) => doc()?.body?.innerText.includes(t);
+const expectText = (t) => wait(() => contains(t), t);
+const button = async (label) => (await wait(() => find('button', label), label)).click();
+const field = async (selector, value) => {
+  const el = await wait(() => select(selector), selector);
+  const win = frame.contentWindow;
+  const proto =
+    el.tagName === 'SELECT' ? win.HTMLSelectElement.prototype : win.HTMLInputElement.prototype;
+  Object.getOwnPropertyDescriptor(proto, 'value').set.call(el, value);
+  el.dispatchEvent(new win.Event(el.tagName === 'SELECT' ? 'change' : 'input', { bubbles: true }));
+  await sleep(60);
+};
+const attach = async (selector, name) => {
+  const el = await wait(() => select(selector), selector);
+  const win = frame.contentWindow,
+    transfer = new win.DataTransfer();
+  transfer.items.add(new win.File(['%PDF-1.7\\n' + name], name + '.pdf', { type: 'application/pdf' }));
+  el.files = transfer.files;
+  el.dispatchEvent(new win.Event('change', { bubbles: true }));
+  await sleep(100);
+};
+const goto = async (path) => {
+  await new Promise((resolve) => {
+    frame.onload = resolve;
+    frame.src = path;
+  });
+  await wait(() => select('main') || select('input[type=email]'), 'app ' + path);
+};
+const login = async (name) => {
+  await goto('/login');
+  await field('input[type=email]', name + '@example.test');
+  await field('input[type=password]', 'SyntheticOnly1!');
+  await button('Sign In');
+  await expectText('Family Dashboard');
+};
+const logout = async () => {
+  if (frame.clientWidth < 1024) select('[aria-label="Open navigation menu"]').click();
+  await button('Sign Out');
+  await expectText('Sign in to your Vault');
+};
+const checkWidth = async (label) => {
+  await sleep(180);
+  const main = select('main');
+  if (
+    !main ||
+    main.scrollWidth > main.clientWidth + 1 ||
+    doc().documentElement.scrollWidth > frame.clientWidth + 1
+  )
+    throw Error('Horizontal overflow or missing main at ' + frame.clientWidth + ' on ' + label);
+};
+try {
+  await report('Browser connected');
+  await login('owner');
+  await goto('/upload');
+  await attach('input[type=file]', 'Synthetic-policy');
+  const dates = doc().querySelectorAll('input[type=date]');
+  await field('input[type=date]', '2025-01-01');
+  const win = frame.contentWindow;
+  Object.getOwnPropertyDescriptor(win.HTMLInputElement.prototype, 'value').set.call(
+    dates[1],
+    '2040-01-01',
+  );
+  dates[1].dispatchEvent(new win.Event('input', { bubbles: true }));
+  await button('Upload Document');
+  await expectText('Version 1');
+  const path = frame.contentWindow.location.pathname;
+  await report('Owner uploaded synthetic PDF');
+  await goto('/family');
+  await button('Invite Family Member');
+  await field('[role=dialog] input[type=email]', 'recipient@example.test');
+  await button('Send Invitation');
+  await expectText('In-app invitation created');
+  await logout();
+  await login('recipient');
+  await goto('/family');
+  await button('Accept');
+  await expectText('Invitation accepted!');
+  await logout();
+  await login('owner');
+  const share = async () => {
+    await goto(path);
+    await button('Share');
+    await wait(() => select('[name=permission]'), 'member');
+  };
+  await share();
+  (await wait(() => find('[role=dialog] button', 'Share'), 'grant')).click();
+  await expectText('Access saved');
+  await logout();
+  await login('recipient');
+  await goto('/shared');
+  await expectText('Synthetic-policy');
+  await goto(path);
+  await expectText('view access');
+  await expectText('Version 1');
+  if (contains('Upload version') || select('summary') || contains('Delete Document'))
+    throw Error('Viewer has edit controls');
+  await report('Recipient accepted and opened view-only share');
+  await logout();
+  await login('owner');
+  await share();
+  await field('[name=permission]', 'edit');
+  await button('Update');
+  await expectText('Access saved');
+  await logout();
+  await login('recipient');
+  await goto(path);
+  await expectText('edit access');
+  await attach('input[type=file]', 'Replacement');
+  await button('Upload version');
+  await expectText('Version 2');
+  await logout();
+  await login('owner');
+  await goto(path);
+  await button('Restore');
+  await button('Confirm');
+  await expectText('Version 3');
+  await report('Editor upload and owner version restore');
+  await goto('/reminders');
+  for (const n of [90, 60, 30, 15, 7, 0]) await expectText('(' + n + ' days notice)');
+  await goto('/activity');
+  await expectText('Version restored');
+  await expectText('Synthetic-policy');
+  await report('Six alert intervals and activity feed');
+  await goto('/checklist');
+  await field('[aria-label="Profile name"]', 'Test parent');
+  await field('[aria-label="Relationship"]', 'Father');
+  await button('Add profile');
+  await button('Apply template');
+  await field('[aria-label="Link Aadhaar Card"]', path.split('/').pop());
+  await expectText('1/5 complete');
+  await goto(path);
+  await button('Delete Document');
+  await button('Move to bin');
+  await wait(() => frame.contentWindow.location.pathname === '/documents', 'soft delete');
+  const progress = async (text) => {
+    await goto('/checklist');
+    (
+      await wait(
+        () =>
+          Array.from(doc().querySelectorAll('button')).find((e) =>
+            e.textContent.includes('Test parent'),
+          ),
+        'profile',
+      )
+    ).click();
+    await expectText(text);
+  };
+  await progress('0/5 complete');
+  await goto('/bin');
+  await expectText('Synthetic-policy');
+  await button('Restore');
+  await button('Confirm');
+  await expectText('No matching deleted documents');
+  await progress('1/5 complete');
+  await report('Checklist link, suspension, bin and recovery');
+  for (const width of [1366, 768, 375]) {
+    frame.width = width;
+    for (const [route, title] of [
+      [path, 'Version 3'],
+      ['/bin', 'No matching deleted documents'],
+      ['/reminders', '90 days notice'],
+      ['/activity', 'Document restored'],
+      ['/shared', 'Shared by me'],
+      ['/settings', 'Security & Sessions'],
+      ['/family', 'recipient@example.test'],
+      ['/checklist', '1/5 complete'],
+    ]) {
+      await goto(route);
+      await expectText(title);
+      await checkWidth(route);
+    }
+    await report('Layout checks passed at ' + width);
+  }
+  frame.width = 1366;
+  await share();
+  await button('Revoke');
+  await button('Confirm');
+  await expectText('Done');
+  await logout();
+  await login('recipient');
+  await goto(path);
+  await expectText('Document not found');
+  await report('Revocation enforced', { done: true });
+} catch (e) {
+  await report('Browser assertion failed', { error: e.message });
+}
