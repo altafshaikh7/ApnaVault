@@ -30,3 +30,24 @@ Checklist actions use a JSON action field. create takes workspaceId, name and re
 - POST /documents accepts the existing multipart metadata and file, now records an initial version and schedules alerts. PATCH /documents/:id/move takes folderId or null. Folder operations are private to their creator.
 - GET /reminders returns reminders with id, documentId, documentTitle, dueDate, daysBefore, status, notes and createdAt. POST /reminders takes documentId, optional daysBefore and notes. PATCH /reminders/:id/dismiss affects only your active or failed job. The global POST /reminders/check trigger was removed.
 - PUT /auth/me validates timezone. Existing invitation endpoints use the signed-in account's email. Invitations appear in the application. Workspace role does not grant private file access.
+
+## 2.1 upload and duplicate API
+
+All paths below are relative to /api/v1. Use an authenticated session and the existing CSRF header for POST. The standard rate limiter applies. Multipart requests contain one file field named file. The server validates extension, signature, MIME and size, then derives checksums from bytes. Requesting a check transmits the entire file. No storage object, reservation, document or OCR transcript is created by that check.
+
+| Endpoint | Input | Result |
+|---|---|---|
+| POST /documents/check | Multipart file | Best owner match with kind, existing summary and optional bits, or Unique document with a visual capability flag |
+| GET /documents/duplicates | page 1–100000, q up to 100 characters, sort date/size/name, kind all/exact/visual | groups, folders, pending and hasNext |
+| POST /documents | Existing multipart metadata plus optional requestKey UUID, confirmMatch document ID and profileId | 201 document including the first version in persistence, or a conflict |
+| POST /vault/versions/:id | Multipart file with optional requestKey UUID, notes and expiryDate | 200 after authorized append or matching replay. Use GET /vault/versions/:id to refresh |
+| POST /vault/bin/:id | JSON action restore | Existing owner-only restoration subject to retention and purge state |
+| DELETE /documents/:id | One owner-authorized record | Existing reversible bin workflow |
+
+Match summaries expose ID, title, category, MIME type, size, creation time, folder ID, bin flag and processing status (pending, checksum, visual). No private object key, OCR text, visual hash or signed link is returned by discovery. Fetch previews and downloads through their existing access-checked endpoints. Search is literal title matching. Pagination processes 20 source documents at a time, so an empty page can have a next page. Exact groups expose at most 50 copies with a more flag. Visual pairs use at most 100 indexed candidates per source. The pending count covers active personal documents. Potential bytes assume the oldest displayed copy is kept, with zero savings on bin entry.
+
+A 409 with error.details.existing requires review. Exact duplicate means SHA-256 equality. Possible duplicate means 0–5 visual bits differ, Similar document means 6–10, and Unique document means no match within scope and limits. A user can skip locally or confirm a separate copy with confirmMatch equal to the returned ID. The server rechecks on submission. Use the existing version endpoint to append different content with authorized edit access. No automatic restoration, metadata merge or permission transfer occurs.
+
+Use a distinct requestKey for each logical upload and retain it for retries. The server checks current and historical request keys per owner. Reusing a key for different bytes or a different target conflicts. An in-flight conflict can include details.busy. Retry with bounded backoff. A 413 indicates a file size or quota limit, 429 can indicate rate or image processing pressure. A failed transport after sending bytes has an uncertain result. Retry with the same key. Profile attribution never grants sharing access. The separate checklist update can fail after a successful upload.
+
+The bulk queue makes independent requests. Client caps are usability limits. Server controls include single-file and image bounds, authenticated requests, owner quota reservation, request-key indexing and rate limiting. The scanner sends only the user-selected export through these same endpoints.
