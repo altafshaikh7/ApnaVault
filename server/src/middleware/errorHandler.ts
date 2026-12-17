@@ -9,6 +9,10 @@ export function errorHandler(
   res: Response,
   _next: NextFunction
 ): void {
+  if('code' in err&&err.code===11000){
+    sendError(res,'A matching record already exists',409,'CONFLICT');
+    return;
+  }
   const isAppError = err instanceof AppError;
   const statusCode = isAppError ? err.statusCode : 500;
 
@@ -18,17 +22,8 @@ export function errorHandler(
       ? err.message
       : 'An unexpected internal server error occurred';
 
-  // Redact secrets and sensitive tokens if logging
-  const safeMessage = err.message.replace(
-    /(password|token|secret|authorization|bearer)[^\s,;]+/gi,
-    '[REDACTED]'
-  );
-
-  if (env.NODE_ENV !== 'test') {
-    console.error(`[Error] [${statusCode}] ${safeMessage}`);
-    if (env.NODE_ENV === 'development' && err.stack) {
-      console.error(err.stack);
-    }
+  if (env.NODE_ENV !== 'test' && statusCode>=500) {
+    console.error('[API] Internal request failure',statusCode);
   }
 
   const details = isAppError ? err.details : undefined;
