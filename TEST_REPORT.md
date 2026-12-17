@@ -66,3 +66,34 @@ The CLI rehearsal compared collections, documents and indexes before and after d
 - The configured Resend key failed the format check and no controlled recipient was available. No live email was sent. Scheduled delivery and acceptance must be verified separately.
 - Browser requests to localhost and 127.0.0.1 timed out despite the same-process HTTP success. Desktop 1366 px, tablet 768 px and mobile 375 px are pending. The browser runner itself needs its first completed run. No visual pass is claimed.
 - Git could not lock the new branch reference in read-only metadata. Even git add --dry-run failed to create .git/index.lock (permission denied). The release manifest matched all 80 paths and git diff --check passed for tracked edits. No commit was created. Follow the checklist in a writable checkout. Keep the production gate closed until the staging clone, browser, live services and backup restore have passed.
+
+## Verification recheck · 17 December 2026
+
+The original 80 one-file commits on `main` were preserved. The browser test failure was in the test helper, not the application: after logging out from `/family`, React Router correctly returned the next authenticated user to `/family`, while the helper incorrectly required the dashboard heading. The failure diagnostics showed the signed-in recipient, the family page, no browser console errors, and only the expected unauthenticated `GET /auth/me` responses. The helper now verifies authenticated navigation and the signed-in shell without changing any workflow assertions.
+
+|Check|Result|Evidence|
+|---|---|---|
+|`npm.cmd run test:browser`|Pass|Owner upload, invitation/acceptance, view/edit sharing, replacement, owner restore, six alerts, activity, checklist, recycle-bin recovery and revocation; layout checks at 1366, 768 and 375 px; persisted state assertions passed|
+|`npm.cmd test`|Pass|155 server tests across 16 files|
+|`npm.cmd test -w client`|Pass|5 client tests|
+|`npm.cmd run type-check`|Pass|Server and client TypeScript checks|
+|`npm.cmd run lint -w client`|Pass|Oxlint|
+|`npm.cmd run build`|Pass|Vite client production bundle and server TypeScript build|
+|`npm.cmd run test:staging`|Pass|Disposable replica-set migration dry-run and two applies; this is not a hosted clone|
+|`npm.cmd run test:contracts`|Pass|Both isolated HTTP workflow groups and persisted-state assertions|
+|`npm.cmd run verify:services -w server`|Failed|Atlas TLS/server selection and Supabase bucket lookup failed; email readiness check failed|
+|`npm.cmd run test:integration:supabase -w server`|Failed|DNS/fetch failure during private-bucket check, before any upload|
+
+### External service diagnostics
+
+- **MongoDB:** `server/.env` is loaded. The effective URI is `mongodb+srv`, selects database `apnavault`, and contains username/password fields. SRV resolution and TCP connection to an Atlas node succeeded; TLS then failed on all three nodes with an internal-error alert. Mongoose also reports the Atlas IP access list as a common server-selection cause. The database user has not yet been authenticated, and replica-set/transaction topology could not be verified. No URI or credentials are recorded here. Check the Atlas IP Access List for this machine's egress IP and permit outbound TLS/TCP 27017; do not use `0.0.0.0/0`. If already allowed, investigate TLS inspection or network policy before changing credentials.
+- **Supabase:** The configured URL is not a placeholder. The server API key classifies as `sb_secret_`; the storage authorization token classifies as `service_role`, its project reference matches the URL, and its expiry claim is not past. The configured host returns `ENOTFOUND` in this environment. The smoke test stopped at `check_private_bucket` before creating an object. Bucket existence, privacy and live credential validity remain unverified. Confirm the URL against the existing project's dashboard, that the project is active, and that DNS plus outbound HTTPS/443 to its `*.supabase.co` host work. Keep `apnavault-documents` private.
+- **Resend:** `EMAIL_PROVIDER=resend`; a key is present but does not match the configured `re_...` format and no common placeholder marker was detected. It may be from another provider or legacy format; revocation/expiry cannot be checked without a valid-key API request. `EMAIL_FROM` currently uses `resend.dev`, and no `VAULT_TEST_RECIPIENT` is configured. No email was sent. Create a current Resend sending key and verify an owned sender domain before the controlled-inbox test.
+- **Hosted release checks:** No hosted staging clone, paired backup restore, or old-worker shutdown was available to verify. No production migration, storage write, deletion, deployment or push was performed. GitHub reports the existing Vercel contexts completed successfully for remote `main` at `b1d6f26493e03de4a8e0b8a3547592b59af0d336`; this predates the local ApnaVault 2.0 commits and does not verify the deployed UI.
+
+### Required manual actions to resume
+
+1. In MongoDB Atlas, open the ApnaVault project → **Security → Network Access → IP Access List**. Add this machine's actual outbound IP as a single `/32` entry, wait for it to become active, and ensure the network permits TLS/TCP 27017 to the cluster nodes. Keep database access limited; do not allow all IPs. Re-run `npm.cmd run verify:services -w server` and require the replica-set topology check to pass.
+2. In the existing Supabase project, open **Project Settings → API** and verify its Project URL matches `SUPABASE_URL`. Confirm the project is active and the bucket `apnavault-documents` exists with **Public bucket disabled**. Do not make it public. Resolve the host's DNS/HTTPS connectivity first; then run service verification and `npm.cmd run test:integration:supabase -w server`. The smoke test uses a unique synthetic PDF, verifies its signed download and removes only that test object.
+3. In Resend, create a current API key with sending access and place it directly in the server's secret environment as `RESEND_API_KEY`; do not paste it into chat or source. Verify an owned sender domain under **Domains**, publish the exact DNS records Resend provides, and set `EMAIL_FROM` to an address on that verified domain. Set `EMAIL_PROVIDER=resend` and a controlled `VAULT_TEST_RECIPIENT`, then run `npm.cmd run verify:services -w server -- --send-test`. Confirm provider acceptance and delivery in the Resend event log and inbox/spam.
+4. With staging access, restore a matched database/bucket backup into an isolated clone, verify it, rehearse migration and rollback there, and confirm every old API/deletion worker is drained before any cutover. No production cutover or push is authorized until these gates pass.
