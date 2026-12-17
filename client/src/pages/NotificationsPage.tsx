@@ -27,15 +27,13 @@ import type { NotificationItem } from '../types/notification.js';
 export const NotificationsPage: React.FC = () => {
   const [invitations, setInvitations] = useState<WorkspaceInvitation[]>([]);
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
-  const [isLoading, setIsLoading] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
   const [filter, setFilter] = useState<'all' | 'unread'>('all');
   const [actionNotice, setActionNotice] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [processingId, setProcessingId] = useState<string | null>(null);
 
   const loadData = useCallback(async () => {
-    setIsLoading(true);
-    setActionError(null);
     try {
       const [invRes, notifRes] = await Promise.allSettled([
         apiClient.get<{ success: boolean; data: { invitations: WorkspaceInvitation[] } }>(
@@ -44,6 +42,7 @@ export const NotificationsPage: React.FC = () => {
         getNotifications(),
       ]);
 
+      setActionError(invRes.status==='rejected'||notifRes.status==='rejected'?'Could not retrieve all notifications. Refresh to retry.':null);
       if (invRes.status === 'fulfilled' && invRes.value?.data?.invitations) {
         setInvitations(invRes.value.data.invitations);
       }
@@ -59,7 +58,8 @@ export const NotificationsPage: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    loadData();
+    const timer=window.setTimeout(loadData,0);
+    return ()=>window.clearTimeout(timer);
   }, [loadData]);
 
   const handleRespond = async (invitationId: string, action: 'accept' | 'decline') => {
