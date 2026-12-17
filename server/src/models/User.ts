@@ -11,7 +11,11 @@ export interface IUser extends MongooseDocument {
   emailVerificationExpiresAt?: Date;
   passwordResetToken?: string;
   passwordResetExpiresAt?: Date;
+  emailAlerts:boolean;
+  appAlerts:boolean;
+  intervals:number[];
   timezone: string;
+  pendingUploads?:{key:string,size:number,started:Date}[];
   storageUsedBytes: number;
   storageQuotaBytes: number;
   isDeleted: boolean;
@@ -47,7 +51,11 @@ const userSchema = new Schema<IUser>({
   emailVerificationExpiresAt: { type: Date },
   passwordResetToken: { type: String, index: true, select: false },
   passwordResetExpiresAt: { type: Date },
+  emailAlerts:{type:Boolean,default:false},
+  appAlerts:{type:Boolean,default:true},
+  intervals:{type:[Number],default:[90,60,30,15,7,0]},
   timezone: { type: String, default: 'Asia/Kolkata' },
+  pendingUploads:{type:[{_id:false,key:String,size:Number,started:Date}],select:false,default:undefined},
   storageUsedBytes: { type: Number, default: 0, min: 0 },
   storageQuotaBytes: { type: Number, default: env.APP_STORAGE_QUOTA_BYTES },
   isDeleted: { type: Boolean, default: false, index: true },
@@ -56,9 +64,11 @@ const userSchema = new Schema<IUser>({
   timestamps: true,
 });
 
+userSchema.index({'pendingUploads.started':1},{sparse:true});
 // Method to safely strip sensitive fields when converting to JSON
 userSchema.set('toJSON', {
   transform: (_doc, ret: any) => {
+    delete ret.pendingUploads;
     delete ret.passwordHash;
     delete ret.emailVerificationToken;
     delete ret.passwordResetToken;
