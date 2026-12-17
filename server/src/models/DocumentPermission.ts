@@ -3,6 +3,9 @@ import mongoose, { Schema, Document as MongooseDocument, Types } from 'mongoose'
 export type PermissionLevel = 'view' | 'edit' | 'admin';
 
 export interface IDocumentPermission extends MongooseDocument {
+  workspaceId?:Types.ObjectId;
+  senderMembership?:Types.ObjectId;
+  recipientMembership?:Types.ObjectId;
   documentId: Types.ObjectId;
   grantedToUserId: Types.ObjectId;
   grantedByUserId: Types.ObjectId;
@@ -14,6 +17,9 @@ export interface IDocumentPermission extends MongooseDocument {
 
 const documentPermissionSchema = new Schema<IDocumentPermission>(
   {
+    workspaceId:{type:Schema.Types.ObjectId,index:true},
+    senderMembership:Schema.Types.ObjectId,
+    recipientMembership:Schema.Types.ObjectId,
     documentId: {
       type: Schema.Types.ObjectId,
       ref: 'Document',
