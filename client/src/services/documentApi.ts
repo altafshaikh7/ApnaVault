@@ -83,6 +83,7 @@ export async function getDocument(id: string): Promise<DocumentItem> {
 export async function uploadDocument(input: DocumentUploadInput): Promise<DocumentItem> {
   const formData = new FormData();
   formData.set('file', input.file);
+  formData.set('requestKey',crypto.randomUUID());
   formData.set('title', input.title);
   formData.set('category', input.category);
   formData.set('description', input.description);
