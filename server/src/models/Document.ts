@@ -11,6 +11,8 @@ export type DocumentCategory =
   | 'other';
 
 export interface Version {
+  visual?:string[];
+  requestKey?:string;
   number:number;
   uploader:Types.ObjectId;
   created:Date;
@@ -24,6 +26,11 @@ export interface Version {
 
 export interface IDocument extends MongooseDocument {
   versions:Version[];
+  requestKeys?:string[];
+  visual?:string[];
+  bands?:string[];
+  fingerprintedAt?: Date;
+  profileId?:Types.ObjectId;
   binScope?: 'personal';
   ownerPurgeRequestedAt?: Date;
   purgeAt?:Date;
@@ -55,7 +62,12 @@ export interface IDocument extends MongooseDocument {
 
 const documentSchema = new Schema<IDocument>(
   {
-    versions:[{_id:false,number:Number,uploader:Schema.Types.ObjectId,created:Date,notes:String,storageKey:String,originalFileName:String,fileSize:Number,mimeType:String,fileChecksum:String}],
+    visual:{type:[String],default:undefined},
+    bands:{type:[String],default:undefined},
+    fingerprintedAt:Date,
+    profileId:Schema.Types.ObjectId,
+    requestKeys:{type:[String],default:undefined},
+    versions:[{_id:false,visual:{type:[String],default:undefined},requestKey:String,number:Number,uploader:Schema.Types.ObjectId,created:Date,notes:String,storageKey:String,originalFileName:String,fileSize:Number,mimeType:String,fileChecksum:String}],
     binScope:{type:String,enum:['personal']},
     ownerPurgeRequestedAt:Date,
     purgeAt:Date,
@@ -177,6 +189,9 @@ const documentSchema = new Schema<IDocument>(
 
 documentSchema.index({isDeleted:1,purgeAt:1});
 documentSchema.index({isDeleted:1,purging:1});
+documentSchema.index({ownerId:1,fileChecksum:1});
+documentSchema.index({ownerId:1,bands:1});
+documentSchema.index({ownerId:1,requestKeys:1},{unique:true,partialFilterExpression:{requestKeys:{$type:'string'}}});
 // Compound indexes for authorization and common search queries
 documentSchema.index({ ownerId: 1, isPersonal: 1, isDeleted: 1 });
 documentSchema.index({ workspaceId: 1, isPersonal: 1, isDeleted: 1 });
