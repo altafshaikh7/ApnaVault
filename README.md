@@ -316,9 +316,9 @@ Keep secrets in server environment variables or a secret manager. Only public bu
 
 |Location and keys|Configuration|
 |---|---|
-|client/.env · VITE_API_URL|Full API base including /api/v1. Development default http://localhost:5000/api/v1. Rebuild after changing it.|
+|client/.env · VITE_API_URL|Full API base including /api/v1. Development default http://localhost:5000/api/v1. For the production Vercel site use https://apnavault.onrender.com/api/v1. Rebuild after changing it.|
 |server/.env · NODE_ENV, PORT|development, test or production. API default 5000.|
-|CLIENT_URL, FRONTEND_URL|Browser origin and email link base respectively. Use http://localhost:5173 for both locally. Set explicit HTTPS URLs in production.|
+|CLIENT_URL, FRONTEND_URL|Browser origin and email link base respectively. Use http://localhost:5173 for both locally. In production set both to https://apna-vault-pprl.vercel.app.|
 |MONGODB_URI|Explicit replica set URI including database name. Ensure network access and collection/index privileges for the migration account.|
 |SESSION_SECRET, SESSION_COOKIE_NAME, SESSION_EXPIRES_IN_DAYS|Unique random secret of at least 32 characters. Default cookie apnavault_session, seven days.|
 |VERIFICATION_TOKEN_EXPIRES_HOURS, PASSWORD_RESET_TOKEN_EXPIRES_MINUTES|Defaults 24 hours and 60 minutes.|
@@ -430,7 +430,7 @@ The 2.1 checkpoint recorded **164 server tests and 20 client tests**. A subseque
 
 | Symptom | What to check |
 | --- | --- |
-| Sign-in or uploads fail across origins | Match `CLIENT_URL` to the browser origin. Use a consistent hostname and send credentials. The HttpOnly session cookie uses Secure and SameSite=None in production and Lax in development. |
+| Sign-in or uploads fail across origins | Set Vercel `VITE_API_URL` to `https://apnavault.onrender.com/api/v1` and Render `CLIENT_URL`/`FRONTEND_URL` to the exact frontend origin. Rebuild the frontend after changing its variable. Requests include credentials; the HttpOnly session cookie uses Secure and SameSite=None in production and Lax in development. |
 | Camera will not start | Use HTTPS or localhost, allow camera access and close other camera apps. Import a photo to continue. |
 | A transfer stopped after sending bytes | Retry the same queue entry. Check Documents before submitting a fresh copy. |
 | Provider checks fail | Run `npm.cmd run verify:services -w server`. Check database DNS and topology, private bucket access and Resend configuration. The default probe does not send mail. |
@@ -439,8 +439,8 @@ The 2.1 checkpoint recorded **164 server tests and 20 client tests**. A subseque
 ## Deployment and operations
 
 1. Complete the staging, backup and cutover gates in [the checklist](DEPLOYMENT_CHECKLIST.md). Stop all earlier workers before applying [the migration](MIGRATION_GUIDE.md). Never apply on API startup.
-2. Install from the lockfile and run `npm run build` at the root. Publish `client/dist` to a static host such as Vercel with an SPA fallback to index.html. Set VITE_API_URL at build time. Route API requests separately.
-3. Configure server secrets on the API host, for example Render. Start `npm start -w server` from the root with NODE_ENV=production. Check HTTPS, readiness, credentialed CORS, cookies and deep links. Verify a controlled login, upload, share and restore before opening traffic.
+2. Install from the lockfile and run `npm run build` at the root. On Vercel set `VITE_API_URL=https://apnavault.onrender.com/api/v1` at build time, then publish `client/dist` with an SPA fallback to index.html. Route API requests separately.
+3. Configure server secrets on the API host, for example Render. Set `NODE_ENV=production`, `CLIENT_URL=https://apna-vault-pprl.vercel.app` and `FRONTEND_URL=https://apna-vault-pprl.vercel.app`; preserve the existing database URI and custom session secret. Start `npm start -w server` from the root. Check HTTPS, readiness, credentialed CORS, cookies and deep links. Verify a controlled login, upload, share and restore before opening traffic.
 4. The running server polls every 60 seconds. The separate `npm run jobs -w server` command runs retention cleanup and reminder processing once and **can permanently remove due objects and send email**. Use it only on a checked target when the built-in timers are insufficient. Never expose a public trigger.
 5. Monitor failed uploads, pending quota reservations, locked purges, reminder backlog and rejected email. Jobs use a five-minute lease, up to six attempts and increasing retry delays. Stale reminders at least one day late are suspended. Review provider delivery events separately from API acceptance.
 6. On a failed cutover freeze writes and workers. Preserve intervening changes, validate the matching database and bucket backup in isolation and follow the recovery guide.
