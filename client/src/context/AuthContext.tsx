@@ -1,30 +1,59 @@
 import React, { useEffect, useState } from 'react';
-import { apiClient } from '../services/apiClient.js';
+import { apiClient, getCookie } from '../services/apiClient.js';
 import type { User } from '../types/user.js';
 import type { ApiResponse } from '../types/api.js';
 import { AuthContext } from './authContextValue.js';
 
+let csrfInitialization: Promise<void> | null = null;
+let authInitialization: Promise<User | null> | null = null;
+
 async function initializeCsrfToken(): Promise<void> {
-  const csrfRes = await apiClient.get<ApiResponse<{ csrfToken: string }>>('/auth/csrf-token');
-  const csrfToken = csrfRes?.data?.csrfToken;
-  if (!csrfToken) {
-    throw new Error('Unable to initialize request security. Please refresh and try again.');
+  const existingToken = getCookie('apnavault_csrf');
+  if (existingToken) {
+    apiClient.setCsrfToken(existingToken);
+    return;
   }
-  apiClient.setCsrfToken(csrfToken);
+
+  if (!csrfInitialization) {
+    csrfInitialization = (async () => {
+      const csrfRes = await apiClient.get<ApiResponse<{ csrfToken: string }>>('/auth/csrf-token');
+      const csrfToken = csrfRes?.data?.csrfToken;
+      if (!csrfToken) {
+        throw new Error('Unable to initialize request security. Please refresh and try again.');
+      }
+      apiClient.setCsrfToken(csrfToken);
+    })();
+  }
+
+  try {
+    await csrfInitialization;
+  } finally {
+    csrfInitialization = null;
+  }
 }
 
 async function initializeAuth(): Promise<User | null> {
-  try {
-    try {
-      await initializeCsrfToken();
-    } catch {
-      // Continue session initialization if the CSRF endpoint is unavailable.
-    }
+  if (!authInitialization) {
+    authInitialization = (async () => {
+      try {
+        try {
+          await initializeCsrfToken();
+        } catch {
+          // Continue session initialization if the CSRF endpoint is unavailable.
+        }
 
-    const meRes = await apiClient.get<ApiResponse<{ user: User }>>('/auth/me');
-    return meRes?.success && meRes.data?.user ? meRes.data.user : null;
-  } catch {
-    return null;
+        const meRes = await apiClient.get<ApiResponse<{ user: User }>>('/auth/me');
+        return meRes?.success && meRes.data?.user ? meRes.data.user : null;
+      } catch {
+        return null;
+      }
+    })();
+  }
+
+  try {
+    return await authInitialization;
+  } finally {
+    authInitialization = null;
   }
 }
 
