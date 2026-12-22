@@ -20,10 +20,7 @@ if (env.NODE_ENV === 'production') {
   app.set('trust proxy', 1);
 }
 
-// Security headers
-app.use(helmet());
-
-// CORS configuration – restrict to explicitly configured client/frontend origins across all environments
+// CORS uses configured origins plus the production frontend origin.
 const allowedOrigins = getAllowedOrigins(env.CLIENT_URL, env.FRONTEND_URL);
 const corsOptions = {
   origin: allowedOrigins,
@@ -32,6 +29,9 @@ const corsOptions = {
   allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With', 'X-CSRF-Token', 'X-XSRF-Token'],
 };
 app.use(cors(corsOptions));
+
+// Apply CORS before middleware or routes that may terminate a request.
+app.use(helmet());
 
 // Cookie parsing
 app.use(cookieParser(env.SESSION_SECRET));
